@@ -2710,6 +2710,13 @@
     "about": "Sobre"
   },
   "history": {
+    "readingPosition": {
+      "older": "Carregar anteriores",
+      "newer": "Carregar mais recentes",
+      "latest": "Voltar aos mais recentes",
+      "failed": "Não foi possível carregar a posição de leitura ou o histórico próximo.",
+      "retry": "Tentar novamente"
+    },
     "messageSearch": {
       "returnToLatest": "Voltar às mensagens recentes",
       "title": "Mensagens guardadas",

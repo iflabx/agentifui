@@ -2710,6 +2710,13 @@
     "about": "Über"
   },
   "history": {
+    "readingPosition": {
+      "older": "Ältere laden",
+      "newer": "Neuere laden",
+      "latest": "Zu den neuesten",
+      "failed": "Leseposition oder benachbarter Verlauf konnten nicht geladen werden.",
+      "retry": "Erneut versuchen"
+    },
     "messageSearch": {
       "returnToLatest": "Zu den neuesten Nachrichten",
       "title": "Gespeicherte Nachrichten",

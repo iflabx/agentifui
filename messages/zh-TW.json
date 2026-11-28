@@ -2710,6 +2710,13 @@
     "about": "關於"
   },
   "history": {
+    "readingPosition": {
+      "older": "載入更早記錄",
+      "newer": "載入較新記錄",
+      "latest": "回到最新",
+      "failed": "無法載入閱讀位置或相鄰歷史記錄。",
+      "retry": "重試"
+    },
     "messageSearch": {
       "returnToLatest": "回到最新訊息",
       "title": "已儲存的訊息",

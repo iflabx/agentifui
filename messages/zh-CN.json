@@ -2710,6 +2710,13 @@
     "about": "关于"
   },
   "history": {
+    "readingPosition": {
+      "older": "加载更早记录",
+      "newer": "加载较新记录",
+      "latest": "回到最新",
+      "failed": "无法加载阅读位置或相邻历史记录。",
+      "retry": "重试"
+    },
     "messageSearch": {
       "returnToLatest": "回到最新消息",
       "title": "已保存的消息",

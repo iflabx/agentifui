@@ -1107,6 +1107,26 @@ it('pages trusted history without duplicating messages and derives routing from 
     older.messages.map((message: { content: string }) => message.content)
   ).toEqual(['page-first', 'reply:page-first']);
   expect(older.nextCursor).toBeNull();
+  const path = `conversations/${first.conversation_id}`;
+  const anchor = (
+    await get(`${path}?limit=2&anchorId=${older.messages[0].id}`)
+  ).json();
+  expect(anchor.messages.map((message: { id: string }) => message.id)).toEqual(
+    older.messages.map((message: { id: string }) => message.id)
+  );
+  expect(anchor.runs.map((run: { id: string }) => run.id)).toEqual(
+    older.runs.map((run: { id: string }) => run.id)
+  );
+  expect(anchor.readingWindow).toEqual({
+    older: null,
+    newer: older.messages[1].id,
+  });
+  const adjacent = (
+    await get(`${path}?limit=2&newerId=${anchor.readingWindow.newer}`)
+  ).json();
+  expect(
+    adjacent.messages.map((message: { id: string }) => message.id)
+  ).toEqual(latest.messages.map((message: { id: string }) => message.id));
   expect(
     (await get(`conversations/${first.conversation_id}?before=not-a-cursor`))
       .statusCode

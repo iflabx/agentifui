@@ -24,8 +24,13 @@ const SCROLL_THRESHOLD = 50;
  * - Debounced scroll event handling
  * - Programmatic vs user scroll detection
  */
-export function useChatScroll(messages: ChatMessage[]) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+export function useChatScroll(
+  messages: ChatMessage[],
+  paused = false,
+  providedRef?: React.RefObject<HTMLDivElement | null>
+) {
+  const ownRef = useRef<HTMLDivElement>(null);
+  const scrollRef = providedRef ?? ownRef;
 
   const {
     userScrolledUp,
@@ -146,6 +151,7 @@ export function useChatScroll(messages: ChatMessage[]) {
 
     // Key fix: Only auto-scroll when user hasn't expressed upward scroll intent
     if (
+      !paused &&
       isGenerating &&
       !userScrolledUp &&
       !userIntentionallyScrolledUp.current
@@ -155,7 +161,14 @@ export function useChatScroll(messages: ChatMessage[]) {
         isProgrammaticScroll.current = false;
       });
     }
-  }, [messages, isGenerating, userScrolledUp, storeScrollToBottom, scrollRef]);
+  }, [
+    messages,
+    isGenerating,
+    paused,
+    userScrolledUp,
+    storeScrollToBottom,
+    scrollRef,
+  ]);
 
   // Reset user intent flag when streaming generation ends
   useEffect(() => {

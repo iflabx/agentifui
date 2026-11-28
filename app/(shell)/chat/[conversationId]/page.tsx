@@ -10,6 +10,11 @@ import { ChatInput } from '@components/chat-input';
 import { DifyEditProvider } from '@components/chat-input/edit-resend';
 import { DynamicSuggestedQuestions } from '@components/chat/dynamic-suggested-questions';
 import { ChatSessionView } from '@components/chat/session/chat-session-view';
+import { ReadingControls } from '@components/chat/session/reading-controls';
+import {
+  readingPositionScope,
+  useReadingPosition,
+} from '@components/chat/session/use-reading-position';
 import { ChatflowInputArea } from '@components/chatflow/chatflow-input-area';
 import { useChatflowMessageProcess } from '@components/chatflow/use-chatflow-message-process';
 import { HistoryMessageView } from '@components/history/history-message';
@@ -24,15 +29,18 @@ import { useChatflowDetection } from '@lib/hooks/use-chatflow-detection';
 import { useChatflowExecutionView } from '@lib/hooks/use-chatflow-execution-view';
 import { useChatflowInterface } from '@lib/hooks/use-chatflow-interface';
 import { useConversationMessages } from '@lib/hooks/use-conversation-messages';
+import { dbMessageToChatMessage } from '@lib/hooks/use-conversation-messages/helpers';
+import { MESSAGES_PER_PAGE } from '@lib/hooks/use-conversation-messages/types';
 import { useHistoryAttachmentPreviewSync } from '@lib/hooks/use-history-attachment-preview-sync';
 import { useProfile } from '@lib/hooks/use-profile';
 import { getConversationByExternalId } from '@lib/services/client/conversations-api';
+import { getMessagePage } from '@lib/services/client/messages-api';
 import { useChatLayoutStore } from '@lib/stores/chat-layout-store';
 import { useChatStore } from '@lib/stores/chat-store';
 import { useChatflowExecutionStore } from '@lib/stores/chatflow-execution-store';
 import { useFilePreviewStore } from '@lib/stores/ui/file-preview-store';
 
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useTranslations } from 'next-intl';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
@@ -185,18 +193,6 @@ function LegacyChatPage({
     handleStopProcessing,
     sendDirectMessage,
   } = isChatflowApp ? chatflowInterface : regularInterface;
-  const renderProcess = useChatflowMessageProcess(
-    messages,
-    isChatflowApp,
-    (preserveMessages ? executionScope : undefined) ??
-      JSON.stringify([
-        session?.user.id,
-        conversationIdFromUrl,
-        conversationAppId,
-      ]),
-    Boolean(executionScope)
-  );
-
   useLayoutEffect(() => {
     if (!authLoading && !executionScope) {
       resetExecution();
@@ -211,6 +207,8 @@ function LegacyChatPage({
 
   // Use the pagination loading hook to get historical messages
   const {
+    dbConversationId,
+    difyConversationId,
     loading,
     hasMoreMessages,
     isLoadingMore,
@@ -222,10 +220,55 @@ function LegacyChatPage({
     preserveMessages ? conversationIdFromUrl : undefined
   );
 
-  // Use wrapHandleSubmit to wrap the original handleSubmit function
-  const handleSubmit = wrapHandleSubmit(originalHandleSubmit);
-
-  const scrollRef = useChatScroll(messages);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const activeDbId =
+    difyConversationId === conversationIdFromUrl ? dbConversationId : null;
+  const reading = useReadingPosition({
+    scope: readingPositionScope(
+      !authLoading ? session?.user.id : null,
+      activeDbId,
+      'message'
+    ),
+    ready: Boolean(activeDbId) && !isLoadingInitial && !error,
+    area: scrollRef,
+    load: async request => {
+      const result = await getMessagePage(activeDbId!, {
+        limit: MESSAGES_PER_PAGE,
+        ...request,
+      });
+      if (!result.success) throw result.error;
+      if (!result.data.readingWindow) throw new Error('Missing history window');
+      return {
+        data: result.data.messages.map(dbMessageToChatMessage),
+        readingWindow: result.data.readingWindow,
+      };
+    },
+    merge: (older, newer) => [...older, ...newer],
+  });
+  const presentedMessages = reading.page ?? messages;
+  const renderProcess = useChatflowMessageProcess(
+    presentedMessages,
+    isChatflowApp,
+    (preserveMessages ? executionScope : undefined) ??
+      JSON.stringify([
+        session?.user.id,
+        conversationIdFromUrl,
+        conversationAppId,
+      ]),
+    Boolean(executionScope)
+  );
+  useChatScroll(messages, reading.paused, scrollRef);
+  const submit = wrapHandleSubmit(originalHandleSubmit);
+  const handleSubmit: typeof submit = (...args) => {
+    if (reading.showLatest) reading.returnToLatest();
+    return submit(...args);
+  };
+  const handleChatflowSubmit: typeof chatflowInterface.handleChatflowSubmit = (
+    ...args
+  ) => {
+    if (reading.showLatest) reading.returnToLatest();
+    return chatflowInterface.handleChatflowSubmit(...args);
+  };
 
   const isWaitingForResponse = useChatStore(
     state => state.isWaitingForResponse
@@ -250,7 +293,7 @@ function LegacyChatPage({
       sessionUserId: session?.user?.id,
       profileUserId: loadedProfile?.id,
     }),
-    messages,
+    messages: presentedMessages,
   });
 
   const showWelcome =
@@ -273,12 +316,19 @@ function LegacyChatPage({
           <PageLoadingSpinner isLoading={isNewChat && isProfileLoading} />
         }
         showWelcome={showWelcome}
-        scrollProps={{ ref: setScrollRef, className: 'scroll-smooth' }}
+        jumpToBottom={!reading.showLatest}
+        scrollProps={{
+          ...reading.scrollProps,
+          ...{ 'data-reading-window': reading.page ? '' : undefined },
+          tabIndex: activeDbId ? 0 : undefined,
+          ref: setScrollRef,
+          className: 'scroll-smooth',
+        }}
         composer={
           isChatflowApp && currentConversationApp ? (
             <ChatflowInputArea
               instanceId={currentConversationApp.instance_id}
-              onSubmit={chatflowInterface.handleChatflowSubmit}
+              onSubmit={handleChatflowSubmit}
               isProcessing={isProcessing}
               isWaiting={isWaitingForResponse}
               onStop={handleStopProcessing}
@@ -310,7 +360,9 @@ function LegacyChatPage({
           )
         }
       >
-        {!isLoadingInitial &&
+        <ReadingControls reading={reading} />
+        {!reading.page &&
+          !isLoadingInitial &&
           hasMoreMessages &&
           messages.length > 0 &&
           !isLoadingMore &&
@@ -327,12 +379,15 @@ function LegacyChatPage({
           )}
 
         <ChatLoader
-          messages={messages}
+          messages={presentedMessages}
           conversationAppId={conversationAppId}
-          isWaitingForResponse={isWaitingForResponse}
+          isWaitingForResponse={!reading.page && isWaitingForResponse}
           isLoadingInitial={isLoadingInitial}
           renderProcess={renderProcess}
+          pauseScroll={reading.paused}
+          readingHistory={Boolean(reading.page)}
         />
+        <ReadingControls reading={reading} after />
       </ChatSessionView>
     </DifyEditProvider>
   );

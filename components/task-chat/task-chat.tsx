@@ -2,6 +2,11 @@
 
 import { ChatMessage } from '@components/chat/session/chat-message';
 import { ChatSessionView } from '@components/chat/session/chat-session-view';
+import { ReadingControls } from '@components/chat/session/reading-controls';
+import {
+  readingPositionScope,
+  useReadingPosition,
+} from '@components/chat/session/use-reading-position';
 import {
   useFollowChatOutput,
   useRunProcessSelection,
@@ -237,9 +242,30 @@ function TaskChatSession({
     null
   );
   const [result, setResult] = useState<AppExecution | null>(null);
+  const readingArea = useRef<HTMLDivElement>(null);
+  const reading = useReadingPosition({
+    scope: readingPositionScope(
+      focusedExecution ? null : actorId,
+      conversationId,
+      'execution'
+    ),
+    ready: !loading && !loadFailed,
+    area: readingArea,
+    load: async boundary => {
+      const result = await getConversationExecutions(conversationId!, boundary);
+      if (!result.success) throw result.error;
+      if (!result.data.readingWindow) throw new Error('Missing history window');
+      return {
+        data: result.data.executions,
+        readingWindow: result.data.readingWindow,
+      };
+    },
+    merge: mergeTaskExecutions,
+  });
+  const presentedExecutions = reading.page ?? executions;
   const process = useRunProcessSelection(
     JSON.stringify([actorId, sessionId, appId]),
-    id => executions.some(execution => execution.id === id)
+    id => presentedExecutions.some(execution => execution.id === id)
   );
   const form = useRef<WorkflowInputFormRef>(null);
   const mounted = useRef(false);
@@ -251,8 +277,9 @@ function TaskChatSession({
     messages: executions,
     activity: nodes,
     streamedText: runner.generatedText,
-    paused: focusPending,
+    paused: focusPending || reading.paused,
     followLatest: !focusedExecution,
+    providedRef: readingArea,
   });
   useEffect(() => {
     if (loading || !focusPending || !focusedExecution) return;
@@ -346,6 +373,7 @@ function TaskChatSession({
   };
   const execute = async (inputs: Record<string, unknown>) => {
     if (busy || loadFailed || unresolved || !executionEnabled) return false;
+    if (reading.showLatest) reading.returnToLatest();
     const signature = JSON.stringify([conversationId, inputs]);
     if (!submission.current || submission.current.signature !== signature)
       submission.current = { id: crypto.randomUUID(), signature };
@@ -412,7 +440,15 @@ function TaskChatSession({
       jumpToBottom={false}
       filePreview
       showWelcome={welcome}
-      scrollProps={scroll}
+      scrollProps={{
+        ...scroll,
+        ...reading.scrollProps,
+        onScroll: event => {
+          scroll.onScroll(event);
+          reading.scrollProps.onScroll(event);
+        },
+        tabIndex: conversationId ? 0 : undefined,
+      }}
       composer={
         <div
           data-task-chat={welcome ? '' : undefined}
@@ -454,7 +490,8 @@ function TaskChatSession({
       <div data-task-chat>
         {!executionEnabled && <p role="alert">{t('unavailable')}</p>}
         <div className={cn('mx-auto w-full py-4', widthClass, paddingClass)}>
-          {hasMore && (
+          <ReadingControls reading={reading} />
+          {!reading.page && hasMore && (
             <button
               disabled={loading}
               onClick={() => {
@@ -474,21 +511,22 @@ function TaskChatSession({
               </button>
             </p>
           )}
-          {executions.map(execution => (
+          {presentedExecutions.map(execution => (
             <TaskExecutionTurn
               key={execution.id}
               execution={execution}
               instanceId={instanceId}
-              live={busy && activeExecutionId === execution.id}
+              live={!reading.page && busy && activeExecutionId === execution.id}
               streamedText={runner.generatedText}
               processOpen={process.selected === execution.id}
               onProcessOpen={open => process.setOpen(execution.id, open)}
               processSuspended={Boolean(result)}
-              reuseDisabled={busy || loadFailed}
+              reuseDisabled={Boolean(reading.page) || busy || loadFailed}
               onReuse={() => void prepareAgain(execution)}
               onShowResult={() => setResult(execution)}
             />
           ))}
+          <ReadingControls reading={reading} after />
         </div>
       </div>
     </ChatSessionView>
@@ -526,7 +564,11 @@ function TaskExecutionTurn({
   const output =
     live && streamedText ? streamedText : taskOutputText(execution.outputs);
   return (
-    <section data-execution-id={execution.id} className="mb-8 min-w-0">
+    <section
+      data-execution-id={execution.id}
+      data-reading-id={execution.id}
+      className="mb-8 min-w-0"
+    >
       <ChatMessage
         role="user"
         id={`task-${execution.id}-input`}

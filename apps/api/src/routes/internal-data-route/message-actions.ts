@@ -1,4 +1,8 @@
 import {
+  parseHistoryWindow,
+  readHistoryWindow,
+} from '../../lib/history-window';
+import {
   lockMessageEditConversation,
   stripMessageEditMetadata,
 } from '../../lib/message-edits';
@@ -90,6 +94,12 @@ export async function handleMessageAction(
     const beforeMessageId = paginated
       ? readString(payload?.beforeMessageId)
       : '';
+    const boundary = paginated ? parseHistoryWindow(payload ?? {}) : undefined;
+    if (
+      boundary === null ||
+      (boundary && payload?.beforeMessageId !== undefined)
+    )
+      return toErrorResponse('Invalid history window', 400);
     if (!conversationId) {
       return toErrorResponse('Missing conversationId', 400);
     }
@@ -111,9 +121,7 @@ export async function handleMessageAction(
       return toErrorResponse('Conversation not found', 404);
     }
 
-    const rows = await queryRowsWithPgSystemContext<MessageRow>(
-      `
-        SELECT
+    const columns = `
           id::text,
           conversation_id::text,
           user_id::text,
@@ -125,7 +133,38 @@ export async function handleMessageAction(
           external_id,
           token_count,
           is_synced,
-          sequence_index
+          sequence_index`;
+    if (boundary) {
+      const page = await readHistoryWindow<MessageRow>({
+        boundary,
+        limit,
+        table: 'messages',
+        columns,
+        filter: `conversation_id = $1::uuid
+          AND COALESCE(metadata->>'edit_hidden', 'false') <> 'true'
+          AND COALESCE(metadata->>'edit_pending', 'false') <> 'true'`,
+        order: [
+          'messages.created_at',
+          'COALESCE(messages.sequence_index, 0)',
+          'messages.id',
+        ],
+        read: (sql, id, count) =>
+          queryRowsWithPgSystemContext(sql, [conversationId, id, count], {
+            statementTimeoutMs: 5000,
+          }),
+      });
+      if (!page.rows.length && boundary.direction === 'anchorId')
+        return toErrorResponse('History position not found', 404);
+      return toSuccessResponse({
+        messages: page.rows.map(sanitizeMessage),
+        hasMore: Boolean(page.cursors.older),
+        nextCursor: page.cursors.older,
+        readingWindow: page.cursors,
+      });
+    }
+    const rows = await queryRowsWithPgSystemContext<MessageRow>(
+      `
+        SELECT ${columns}
         FROM messages
         WHERE conversation_id = $1::uuid
           AND COALESCE(metadata ->> 'edit_hidden', 'false') <> 'true'

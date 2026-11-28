@@ -2,6 +2,8 @@ import { callInternalDataAction } from '@lib/db/internal-data-api';
 import type { Message, MessageStatus } from '@lib/types/database';
 import type { Result } from '@lib/types/result';
 
+import type { ReadingCursors, ReadingPageRequest } from './reading-window';
+
 export type MessageSavePayload = {
   conversation_id: string;
   user_id?: string | null;
@@ -28,6 +30,7 @@ export type ConversationMessagePage = {
   messages: Message[];
   hasMore: boolean;
   nextCursor: string | null;
+  readingWindow?: ReadingCursors;
 };
 
 export interface HistoryMessageIdentity {
@@ -82,7 +85,9 @@ export function getChatflowInitialInputs(
 
 export function getMessagePage(
   conversationId: string,
-  options: { limit: number; beforeMessageId?: string }
+  options: { limit: number } & (
+    ReadingPageRequest | { beforeMessageId?: string }
+  )
 ): Promise<Result<ConversationMessagePage>> {
   return callInternalDataAction<ConversationMessagePage>('messages.getPage', {
     conversationId,

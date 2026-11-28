@@ -62,6 +62,7 @@ type Page = {
   executions: AppExecutionRow[];
   hasMore: boolean;
   nextCursor: string | null;
+  readingWindow?: { older: string | null; newer: string | null };
 };
 
 function history(
@@ -403,6 +404,26 @@ describe('UC-02 migrated isolated database task history', () => {
     expect(all.map(item => item.id)).toEqual(expected.sort());
     expect(new Set(all.map(item => item.id)).size).toBe(45);
     expect(all.some(item => item.id === other.execution.id)).toBe(false);
+    const anchored = data<Page>(
+      await history(first.conversationId, { anchorId: expected[8], limit: 4 })
+    );
+    expect(anchored.executions.map(item => item.id)).toEqual(
+      expected.slice(8, 12)
+    );
+    expect(anchored.readingWindow).toEqual({
+      older: expected[8],
+      newer: expected[11],
+    });
+    const newer = data<Page>(
+      await history(first.conversationId, { newerId: expected[11], limit: 4 })
+    );
+    expect(newer.executions.map(item => item.id)).toEqual(
+      expected.slice(12, 16)
+    );
+    expect(
+      (await history(first.conversationId, { anchorId: other.execution.id }))
+        ?.statusCode
+    ).toBe(404);
     expect(
       (await history(first.conversationId, { cursor: other.execution.id }))
         ?.statusCode

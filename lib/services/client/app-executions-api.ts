@@ -6,6 +6,8 @@ import type {
 } from '@lib/types/database';
 import type { Result } from '@lib/types/result';
 
+import type { ReadingCursors, ReadingPageRequest } from './reading-window';
+
 type AppExecutionInput = Omit<AppExecution, 'id' | 'created_at' | 'updated_at'>;
 
 export interface TaskExecutionReservation {
@@ -31,17 +33,18 @@ export function reserveTaskExecution(input: {
 
 export function getConversationExecutions(
   conversationId: string,
-  cursor?: string
+  cursor?: string | ReadingPageRequest
 ): Promise<
   Result<{
     executions: AppExecution[];
     hasMore: boolean;
     nextCursor: string | null;
+    readingWindow?: ReadingCursors;
   }>
 > {
   return callInternalDataAction('appExecutions.getByConversation', {
     conversationId,
-    ...(cursor ? { cursor } : {}),
+    ...(typeof cursor === 'string' ? { cursor } : cursor),
   });
 }
 

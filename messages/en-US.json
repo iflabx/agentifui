@@ -2710,6 +2710,13 @@
     "about": "About"
   },
   "history": {
+    "readingPosition": {
+      "older": "Load older",
+      "newer": "Load newer",
+      "latest": "Back to latest",
+      "failed": "Could not load saved position or adjacent history.",
+      "retry": "Retry"
+    },
     "messageSearch": {
       "returnToLatest": "Back to latest",
       "title": "Saved messages",

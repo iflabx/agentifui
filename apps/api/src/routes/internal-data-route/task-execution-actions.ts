@@ -1,6 +1,10 @@
 import type { PoolClient } from 'pg';
 
 import { submissionHash } from '../../lib/agent-submissions';
+import {
+  parseHistoryWindow,
+  readHistoryWindow,
+} from '../../lib/history-window';
 import { runWithPgSystemContext } from '../../lib/pg-context';
 import { appAccessSql, executionAccessSql } from './auth';
 import {
@@ -221,7 +225,10 @@ export async function handleTaskExecutionAction(
     );
   }
 
+  const boundaryWindow = parseHistoryWindow(payload ?? {});
   if (
+    boundaryWindow === null ||
+    (boundaryWindow && payload?.cursor != null) ||
     !isTaskUuid(payload?.conversationId) ||
     (payload?.cursor !== undefined &&
       payload.cursor !== null &&
@@ -249,6 +256,27 @@ export async function handleTaskExecutionAction(
     );
     if (!conversation.rows[0])
       return toErrorResponse('Task conversation not found', 404);
+    if (boundaryWindow) {
+      const window = await readHistoryWindow<AppExecutionRow>({
+        boundary: boundaryWindow,
+        limit,
+        table: 'app_executions',
+        columns: EXECUTION_COLUMNS,
+        filter: `conversation_id = $1::uuid AND ${executionAccessSql('$4')}`,
+        order: ['app_executions.created_at', 'app_executions.id'],
+        read: async (sql, id, count) =>
+          (await client.query(sql, [conversationId, id, count, actorUserId]))
+            .rows,
+      });
+      if (!window.rows.length && boundaryWindow.direction === 'anchorId')
+        return toErrorResponse('History position not found', 404);
+      return toSuccessResponse({
+        executions: window.rows.map(sanitizeExecution),
+        hasMore: Boolean(window.cursors.older),
+        nextCursor: window.cursors.older,
+        readingWindow: window.cursors,
+      });
+    }
     let boundary: { created_at: string; id: string } | undefined;
     if (cursor) {
       const found = await client.query<{ created_at: string; id: string }>(
