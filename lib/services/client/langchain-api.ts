@@ -24,6 +24,7 @@ export interface AgentMessage {
   id: string;
   role: string;
   content: string;
+  sequence_index?: number;
   metadata?: Record<string, unknown>;
 }
 

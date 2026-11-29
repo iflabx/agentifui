@@ -30,6 +30,8 @@ interface ChatLoaderProps {
   /** Custom CSS class name */
   className?: string;
   renderProcess?: (message: ChatMessage) => ReactNode;
+  pauseScroll?: boolean;
+  readingHistory?: boolean;
 }
 
 /**
@@ -59,6 +61,8 @@ export const ChatLoader = ({
   isLoadingInitial = false,
   className,
   renderProcess,
+  pauseScroll = false,
+  readingHistory = false,
 }: ChatLoaderProps) => {
   const appLayout = useAppChatLayout();
   const { widthClass, paddingClass } = useChatWidth();
@@ -98,6 +102,7 @@ export const ChatLoader = ({
   // On initial load complete
   useEffect(() => {
     if (
+      !pauseScroll &&
       !isLoadingInitial &&
       messages.length > 0 &&
       !initialLoadCompletedRef.current
@@ -106,17 +111,19 @@ export const ChatLoader = ({
       initialLoadCompletedRef.current = true;
 
       // Use multiple attempts to ensure scroll to bottom
-      requestAnimationFrame(() => {
+      let child: number | undefined;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const frame = requestAnimationFrame(() => {
         // First try using store method
         resetScrollState();
 
         // Then directly manipulate DOM to ensure scroll to bottom
-        requestAnimationFrame(() => {
+        child = requestAnimationFrame(() => {
           if (containerRef.current) {
             containerRef.current.scrollTop = containerRef.current.scrollHeight;
 
             // Try again after a short delay to ensure scroll to bottom
-            setTimeout(() => {
+            timeout = setTimeout(() => {
               if (containerRef.current) {
                 containerRef.current.scrollTop =
                   containerRef.current.scrollHeight;
@@ -125,13 +132,19 @@ export const ChatLoader = ({
           }
         });
       });
+      return () => {
+        cancelAnimationFrame(frame);
+        if (child !== undefined) cancelAnimationFrame(child);
+        clearTimeout(timeout);
+      };
     }
-  }, [isLoadingInitial, messages.length, resetScrollState]);
+  }, [isLoadingInitial, messages.length, pauseScroll, resetScrollState]);
 
   // When message count changes
   useEffect(() => {
     // If there are new messages, scroll to bottom
     if (
+      !pauseScroll &&
       messages.length > prevMessagesCountRef.current &&
       !edit?.pending &&
       initialLoadCompletedRef.current
@@ -142,24 +155,29 @@ export const ChatLoader = ({
 
     // Update previous message count ref
     prevMessagesCountRef.current = messages.length;
-  }, [messages.length, scrollToBottom, edit?.pending]);
+  }, [messages.length, scrollToBottom, edit?.pending, pauseScroll]);
 
   // Ensure scroll to bottom after loading is complete
   useEffect(() => {
     // Listen for loading state changing from true to false
-    if (!isLoadingInitial && initialLoadCompletedRef.current) {
-      requestAnimationFrame(() => {
+    if (!pauseScroll && !isLoadingInitial && initialLoadCompletedRef.current) {
+      let child: number | undefined;
+      const frame = requestAnimationFrame(() => {
         resetScrollState();
 
         // Again, directly manipulate DOM to ensure scroll to bottom
-        requestAnimationFrame(() => {
+        child = requestAnimationFrame(() => {
           if (containerRef.current) {
             containerRef.current.scrollTop = containerRef.current.scrollHeight;
           }
         });
       });
+      return () => {
+        cancelAnimationFrame(frame);
+        if (child !== undefined) cancelAnimationFrame(child);
+      };
     }
-  }, [isLoadingInitial, resetScrollState]);
+  }, [isLoadingInitial, pauseScroll, resetScrollState]);
 
   return (
     <div className={cn('mx-auto w-full', widthClass, paddingClass, className)}>
@@ -173,7 +191,7 @@ export const ChatLoader = ({
         ) : (
           <>
             {displayedMessages.map(msg => (
-              <React.Fragment key={msg.id}>
+              <div key={msg.id} data-reading-id={msg.db_id}>
                 {!msg.isUser && renderProcess?.(msg)}
                 {msg.isUser ? (
                   <SessionMessage
@@ -193,7 +211,7 @@ export const ChatLoader = ({
                         : undefined
                     }
                     onEdit={
-                      edit && msg.text.trim()
+                      !readingHistory && edit && msg.text.trim()
                         ? () =>
                             edit.start({
                               id: msg.db_id || msg.id,
@@ -220,7 +238,7 @@ export const ChatLoader = ({
                   />
                 )}
                 {msg.isUser && renderProcess?.(msg)}
-              </React.Fragment>
+              </div>
             ))}
 
             {isWaitingForResponse && (

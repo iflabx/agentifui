@@ -6,6 +6,11 @@ import { SingleTurnEnd } from '@components/chat-input/single-turn-end';
 import { ChatInputView } from '@components/chat-input/view';
 import { ChatMessage } from '@components/chat/session/chat-message';
 import { ChatSessionView } from '@components/chat/session/chat-session-view';
+import { ReadingControls } from '@components/chat/session/reading-controls';
+import {
+  readingPositionScope,
+  useReadingPosition,
+} from '@components/chat/session/use-reading-position';
 import {
   useFollowChatOutput,
   useRunProcessSelection,
@@ -28,14 +33,18 @@ import { syncChatDraftActor } from '@lib/stores/chat-draft-lifecycle';
 import { useLangchainDraftStore } from '@lib/stores/langchain-draft-store';
 import { cn } from '@lib/utils';
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useTranslations } from 'next-intl';
 
 import { AgentInteractionCard } from './agent-interaction-card';
 import { AgentResultCard } from './agent-result-card';
-import { agentTimeline } from './state';
-import { editViewPrefix, useAgentChat } from './use-agent-chat';
+import { agentTimeline, mergeResultRuns } from './state';
+import {
+  editViewPrefix,
+  loadAgentReadingPage,
+  useAgentChat,
+} from './use-agent-chat';
 import { useAgentComposerInput } from './use-agent-composer-input';
 import { useAgentInteractions } from './use-agent-interactions';
 
@@ -76,6 +85,38 @@ function AgentChatSession({
 }: AgentChatProps & { actorId: string; authLoading: boolean }) {
   const t = useTranslations('langchain');
   const chat = useAgentChat(appId, conversationId, actorId);
+  const readingArea = useRef<HTMLDivElement>(null);
+  const readingId =
+    !authLoading &&
+    (!conversationId || conversationId === chat.view.conversationId)
+      ? chat.view.conversationId
+      : undefined;
+  const reading = useReadingPosition({
+    scope: readingPositionScope(actorId, readingId, 'agent'),
+    ready: Boolean(readingId) && !chat.historyLoading && !chat.historyFailed,
+    area: readingArea,
+    load: request => loadAgentReadingPage(appId, readingId!, request),
+    merge: (older, newer) => ({
+      ...newer,
+      messages: Array.from(
+        new Map(
+          [...older.messages, ...newer.messages].map(message => [
+            message.id,
+            message,
+          ])
+        ).values()
+      ),
+      tools: Array.from(
+        new Map(
+          [...older.tools, ...newer.tools].map(tool => [
+            JSON.stringify([tool.runId, tool.toolCallId]),
+            tool,
+          ])
+        ).values()
+      ),
+      resultRuns: mergeResultRuns(older.resultRuns, newer.resultRuns ?? []),
+    }),
+  });
   const editT = useTranslations('components.chat.editResend');
   const [liveResultRunId, setLiveResultRunId] = useState<string>();
   useEffect(() => {
@@ -207,15 +248,18 @@ function AgentChatSession({
     chat.view.messages.find(
       message => message.id === edit.controls.pending!.sourceId
     );
-  const presentation = pendingSource
-    ? {
-        ...editViewPrefix(chat.view, pendingSource.id),
-        messages: [
-          ...editViewPrefix(chat.view, pendingSource.id).messages,
-          pendingSource,
-        ],
-      }
-    : chat.view;
+  const presentation =
+    !pendingSource && reading.page
+      ? reading.page
+      : pendingSource
+        ? {
+            ...editViewPrefix(chat.view, pendingSource.id),
+            messages: [
+              ...editViewPrefix(chat.view, pendingSource.id).messages,
+              pendingSource,
+            ],
+          }
+        : chat.view;
   const run = presentation.run;
   const lastUserIndex = presentation.messages.findLastIndex(
     message => message.role === 'user'
@@ -317,11 +361,13 @@ function AgentChatSession({
     scope: chat.draftScope,
     messages: chat.view.messages,
     activity: chat.view.tools,
-    paused: Boolean(edit.controls.pending),
+    paused: Boolean(edit.controls.pending) || reading.paused,
+    providedRef: readingArea,
   });
 
   const submit = async () => {
     if (disabled || edit.active || !composerInput.canSubmit) return;
+    if (reading.showLatest) reading.returnToLatest();
     const text = composerInput.textDisabled ? '' : content;
     const configured = composerInput.configuredInput();
     const accepted = configured
@@ -389,6 +435,12 @@ function AgentChatSession({
       showWelcome={showWelcome}
       scrollProps={{
         ...scroll,
+        ...reading.scrollProps,
+        onScroll: event => {
+          scroll.onScroll(event);
+          reading.scrollProps.onScroll(event);
+        },
+        tabIndex: readingId ? 0 : undefined,
         'aria-live': 'polite',
         'aria-busy': chat.busy || chat.historyLoading,
       }}
@@ -455,7 +507,8 @@ function AgentChatSession({
         )}
         {chat.historyLoading && <p role="status">{t('loading')}</p>}
         {!showWelcome && notices}
-        {chat.nextCursor && (
+        <ReadingControls reading={reading} />
+        {!reading.page && chat.nextCursor && (
           <button
             type="button"
             disabled={chat.loadingMore || chat.busy}
@@ -475,40 +528,45 @@ function AgentChatSession({
           const { message } = item;
           const index = presentation.messages.indexOf(message);
           const files = agentInputFiles(message);
+          const readingAnchor =
+            message.sequence_index !== undefined ? message.id : undefined;
           return message.role === 'user' ? (
-            <ChatMessage
-              role="user"
-              key={message.id}
-              id={message.id}
-              content={message.content}
-              conversationAppId={appId}
-              attachments={files.map(file => ({
-                ...file,
-                upload_file_id: file.id,
-                app_id: appId,
-                source: 'agent-input',
-              }))}
-              onEdit={
-                chat.view.conversationId &&
-                !chat.singleTask &&
-                !files.length &&
-                message.content.trim()
-                  ? () =>
-                      edit.controls.start({
-                        id: message.id,
-                        text: message.content,
-                      })
-                  : undefined
-              }
-              editDisabled={edit.controls.disabled}
-              editor={
-                edit.controls.sourceId === message.id
-                  ? edit.controls.editor
-                  : undefined
-              }
-            />
+            <div key={message.id} data-reading-id={readingAnchor}>
+              <ChatMessage
+                role="user"
+                key={message.id}
+                id={message.id}
+                content={message.content}
+                conversationAppId={appId}
+                attachments={files.map(file => ({
+                  ...file,
+                  upload_file_id: file.id,
+                  app_id: appId,
+                  source: 'agent-input',
+                }))}
+                onEdit={
+                  !reading.page &&
+                  chat.view.conversationId &&
+                  !chat.singleTask &&
+                  !files.length &&
+                  message.content.trim()
+                    ? () =>
+                        edit.controls.start({
+                          id: message.id,
+                          text: message.content,
+                        })
+                    : undefined
+                }
+                editDisabled={edit.controls.disabled}
+                editor={
+                  edit.controls.sourceId === message.id
+                    ? edit.controls.editor
+                    : undefined
+                }
+              />
+            </div>
           ) : message.role === 'assistant' && message.content ? (
-            <Fragment key={message.id}>
+            <div key={message.id} data-reading-id={readingAnchor}>
               {typeof message.metadata?.backend_run_id === 'string' &&
                 renderProcess(message.metadata.backend_run_id)}
               <ChatMessage
@@ -516,6 +574,7 @@ function AgentChatSession({
                 id={message.id}
                 content={message.content}
                 isStreaming={
+                  !reading.page &&
                   index > lastUserIndex &&
                   chat.busy &&
                   (!run || ['pending', 'running'].includes(run.executionStatus))
@@ -548,7 +607,7 @@ function AgentChatSession({
                   />
                 ));
               })()}
-            </Fragment>
+            </div>
           ) : null;
         })}
         {(presentation.resultRuns ?? [])
@@ -569,22 +628,24 @@ function AgentChatSession({
             {t(runLabel)}
           </p>
         )}
-        {interactions.items.map(interaction => (
-          <AgentInteractionCard
-            key={JSON.stringify([actorId, appId, interaction.id])}
-            interaction={interaction}
-            disabled={
-              authLoading ||
-              chat.busy ||
-              chat.historyLoading ||
-              interactions.loading ||
-              interactions.error ||
-              Boolean(interactions.submittingId || interactions.uncertainId)
-            }
-            uncertain={interactions.uncertainId === interaction.id}
-            onRespond={interactions.respond}
-          />
-        ))}
+        <ReadingControls reading={reading} after />
+        {!reading.page &&
+          interactions.items.map(interaction => (
+            <AgentInteractionCard
+              key={JSON.stringify([actorId, appId, interaction.id])}
+              interaction={interaction}
+              disabled={
+                authLoading ||
+                chat.busy ||
+                chat.historyLoading ||
+                interactions.loading ||
+                interactions.error ||
+                Boolean(interactions.submittingId || interactions.uncertainId)
+              }
+              uncertain={interactions.uncertainId === interaction.id}
+              onRespond={interactions.respond}
+            />
+          ))}
         {interactions.notDispatched && (
           <p
             role="status"

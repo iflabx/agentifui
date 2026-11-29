@@ -249,6 +249,44 @@ it('loads a bounded window around a saved hit without including hidden revisions
       },
     });
   }
+  const anchorId = rows[10].id;
+  const window = await handleMessageAction(
+    'messages.getPage',
+    { conversationId, anchorId, limit: 3 },
+    actor
+  );
+  expect(window?.payload).toMatchObject({
+    data: {
+      messages: rows.slice(10, 13),
+      readingWindow: { older: anchorId, newer: rows[12].id },
+    },
+  });
+  for (const [cursor, offset] of [
+    [{ olderId: anchorId }, 7],
+    [{ newerId: rows[12].id }, 13],
+  ] as const) {
+    const adjacent = await handleMessageAction(
+      'messages.getPage',
+      { conversationId, ...cursor, limit: 3 },
+      actor
+    );
+    expect(adjacent?.payload).toMatchObject({
+      data: { messages: rows.slice(offset, offset + 3) },
+    });
+  }
+  const hidden = await database.query<{ id: string }>(
+    "SELECT id FROM messages WHERE conversation_id=$1 AND metadata->>'edit_hidden'='true' LIMIT 1",
+    [conversationId]
+  );
+  expect(
+    (
+      await handleMessageAction(
+        'messages.getPage',
+        { conversationId, anchorId: hidden.rows[0].id, limit: 3 },
+        actor
+      )
+    )?.statusCode
+  ).toBe(404);
 });
 
 it('rechecks ownership, application permission and deletion for search and direct links', async () => {

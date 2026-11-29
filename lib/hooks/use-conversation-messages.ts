@@ -431,6 +431,7 @@ export function useConversationMessages(preserveConversationId?: string) {
     // Use the unified state object to check if more messages can be loaded
     if (
       !messagesContainerRef.current ||
+      messagesContainerRef.current.hasAttribute('data-reading-window') ||
       !hasMoreMessages ||
       loading.state === 'loading' ||
       loading.isLocked
@@ -510,6 +511,7 @@ export function useConversationMessages(preserveConversationId?: string) {
     // 2. Set loading state immediately (shows skeleton)
     // 3. Defer heavy operations to avoid blocking sidebar highlight updates
     resetLoader();
+    setDbConversationId(null);
 
     // Immediately set loading state - this shows skeleton and gives visual feedback
     startLoading('initial');

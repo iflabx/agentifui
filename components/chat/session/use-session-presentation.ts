@@ -9,6 +9,7 @@ export function useFollowChatOutput({
   streamedText,
   paused,
   followLatest = true,
+  providedRef,
 }: {
   scope: string | null;
   messages: readonly unknown[];
@@ -16,15 +17,17 @@ export function useFollowChatOutput({
   streamedText?: string;
   paused?: boolean;
   followLatest?: boolean;
+  providedRef?: React.RefObject<HTMLDivElement | null>;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ownRef = useRef<HTMLDivElement>(null);
+  const ref = providedRef ?? ownRef;
   const following = useRef({ scope, enabled: followLatest });
   useEffect(() => {
     if (following.current.scope !== scope)
       following.current = { scope, enabled: followLatest };
     if (following.current.enabled && !paused && ref.current)
       ref.current.scrollTop = ref.current.scrollHeight;
-  }, [scope, messages, activity, streamedText, paused, followLatest]);
+  }, [scope, messages, activity, streamedText, paused, followLatest, ref]);
 
   return {
     ref,

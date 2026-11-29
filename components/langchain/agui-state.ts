@@ -79,6 +79,7 @@ export function projectAgentView(
         });
     } else if (message.role === 'user' || message.role === 'assistant') {
       messages.push({
+        sequence_index: prior.get(message.id)?.sequence_index,
         id: message.id,
         role: message.role,
         content: typeof message.content === 'string' ? message.content : '',

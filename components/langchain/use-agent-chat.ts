@@ -19,6 +19,10 @@ import type {
   AgentRun,
   AgentTurnInputs,
 } from '@lib/services/client/langchain-api';
+import type {
+  ReadingCursors,
+  ReadingPageRequest,
+} from '@lib/services/client/reading-window';
 import {
   type LangchainDraftSnapshot,
   type PendingAgentSubmission,
@@ -69,6 +73,29 @@ interface Detail {
   runs: AgentRun[];
   protocol?: 'ag-ui/1.0' | 'agentifui/legacy';
   nextCursor?: string | null;
+  readingWindow?: ReadingCursors;
+}
+
+export async function loadAgentReadingPage(
+  appId: string,
+  conversationId: string,
+  request: ReadingPageRequest
+) {
+  const query = new URLSearchParams(Object.entries(request));
+  query.set('limit', '30');
+  const detail = await agentRequest<Detail>(
+    appId,
+    `/conversations/${encodeURIComponent(conversationId)}?${query}`
+  );
+  if (!detail.readingWindow) throw new Error('Missing history window');
+  return {
+    data: restoreAgentView({
+      conversationId,
+      messages: detail.messages,
+      runs: detail.runs,
+    }),
+    readingWindow: detail.readingWindow,
+  };
 }
 
 function syncConversationUrl(appId: string, conversationId: string | null) {

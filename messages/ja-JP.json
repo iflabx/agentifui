@@ -2710,6 +2710,13 @@
     "about": "概要"
   },
   "history": {
+    "readingPosition": {
+      "older": "以前の履歴を読み込む",
+      "newer": "新しい履歴を読み込む",
+      "latest": "最新に戻る",
+      "failed": "閲覧位置または前後の履歴を読み込めませんでした。",
+      "retry": "再試行"
+    },
     "messageSearch": {
       "returnToLatest": "最新のメッセージに戻る",
       "title": "保存済みメッセージ",

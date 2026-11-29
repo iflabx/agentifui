@@ -62,6 +62,7 @@ import {
   executeNegotiatedAgentRun,
 } from '../lib/agui/runtime';
 import { trackApiBackgroundTask } from '../lib/capacity-control';
+import { parseHistoryWindow, readHistoryWindow } from '../lib/history-window';
 import { getHumanInputState } from '../lib/langchain/human-input';
 import { langChainInputPath } from '../lib/langchain/input-profile';
 import {
@@ -873,22 +874,55 @@ export const agentRunsRoutes: FastifyPluginAsync<{
       const query = request.query as Record<string, unknown>;
       const before = query.before === undefined ? null : Number(query.before);
       const limit = query.limit === undefined ? 100 : Number(query.limit);
+      const boundary = parseHistoryWindow(query);
       if (
+        boundary === null ||
+        (boundary && before !== null) ||
         (before !== null && (!Number.isSafeInteger(before) || before < 0)) ||
         !Number.isSafeInteger(limit) ||
         limit < 1 ||
         limit > 100
       )
         throw new AgentAppError(400, 'INVALID_AGENT_REQUEST');
-      const page = await queryRowsWithPgSystemContext(
-        `SELECT id::text, role::text, content, metadata, status::text, created_at::text, sequence_index
+      const columns =
+        'id::text, role::text, content, metadata, status::text, created_at::text, sequence_index';
+      const window =
+        boundary &&
+        (await readHistoryWindow<{
+          id: string;
+          sequence_index: number;
+          metadata: unknown;
+        }>({
+          boundary,
+          limit,
+          table: 'messages',
+          columns,
+          filter: `conversation_id = $1::uuid
+          AND COALESCE(metadata->>'edit_hidden', 'false') <> 'true'
+          AND COALESCE(metadata->>'edit_pending', 'false') <> 'true'`,
+          order: [
+            'messages.sequence_index',
+            'messages.created_at',
+            'messages.id',
+          ],
+          read: (sql, id, count) =>
+            queryRowsWithPgSystemContext(sql, [conversationId, id, count], {
+              statementTimeoutMs: 5000,
+            }),
+        }));
+      if (boundary?.direction === 'anchorId' && !window?.rows.length)
+        throw new AgentAppError(404, 'AGENT_CONVERSATION_NOT_FOUND');
+      const page = window
+        ? null
+        : await queryRowsWithPgSystemContext(
+            `SELECT ${columns}
        FROM messages WHERE conversation_id = $1::uuid
          AND COALESCE(metadata->>'edit_hidden', 'false') <> 'true'
          AND ($2::integer IS NULL OR sequence_index < $2)
        ORDER BY sequence_index DESC, created_at DESC, id DESC LIMIT $3`,
-        [conversationId, before, limit + 1]
-      );
-      const messages = page.slice(0, limit).reverse();
+            [conversationId, before, limit + 1]
+          );
+      const messages = window?.rows ?? page!.slice(0, limit).reverse();
       const messageIds = messages.map(message => String(message.id));
       const runIds = messages.flatMap(message => {
         const id = (message.metadata as Record<string, unknown> | null)
@@ -901,7 +935,7 @@ export const agentRunsRoutes: FastifyPluginAsync<{
           CASE WHEN persistence_status <> 'saved' OR result ? 'agui' THEN result ELSE NULL END AS result
        FROM backend_runs WHERE conversation_id = $1::uuid
          AND NOT EXISTS (SELECT 1 FROM messages hidden WHERE hidden.id = backend_runs.user_message_id AND hidden.metadata->>'edit_hidden' = 'true')
-         AND (user_message_id = ANY($2::uuid[]) OR id::text = ANY($3::text[]) OR run_kind = 'resume')
+         AND (user_message_id = ANY($2::uuid[]) OR id::text = ANY($3::text[])${window ? '' : " OR run_kind = 'resume'"})
        ORDER BY created_at DESC, id DESC LIMIT 100`,
         [conversationId, messageIds, runIds]
       );
@@ -911,7 +945,10 @@ export const agentRunsRoutes: FastifyPluginAsync<{
         messages,
         runs: runs.map(run => publicRunForApp(run, app)),
         nextCursor:
-          page.length > limit ? String(messages[0].sequence_index) : null,
+          page && page.length > limit
+            ? String(messages[0].sequence_index)
+            : null,
+        ...(window ? { readingWindow: window.cursors } : {}),
         protocol:
           app.backendType !== 'dify' && legacyTools
             ? 'agentifui/legacy'
