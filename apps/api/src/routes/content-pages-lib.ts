@@ -2,16 +2,12 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import { resolveRuntimeContentDir } from '../lib/runtime-content';
+import { mapContentImageUrls } from './content-page-images';
 
 export type PageName = 'home' | 'about';
 
 type ContentComponentType =
-  | 'heading'
-  | 'paragraph'
-  | 'cards'
-  | 'button'
-  | 'image'
-  | 'divider';
+  'heading' | 'paragraph' | 'cards' | 'button' | 'image' | 'divider';
 
 type JsonObject = Record<string, unknown>;
 
@@ -749,7 +745,11 @@ export async function getAllMergedPageTranslations(
   const translations: Record<string, MergedPageContent> = {};
 
   for (const locale of getSupportedLocales()) {
-    translations[locale] = await getMergedPageContent(page, locale);
+    translations[locale] = mapContentImageUrls(
+      page,
+      await getMergedPageContent(page, locale),
+      'editor'
+    );
   }
 
   return translations;

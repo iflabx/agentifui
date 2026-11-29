@@ -12,6 +12,7 @@ export function createAboutEditorBaseState(): AboutEditorCoreState {
     isDirty: false,
     isLoading: false,
     currentLanguage: 'en-US',
+    inlineEdit: null,
   };
 }
 
@@ -22,6 +23,7 @@ export function createAboutEditorSetPageContentState(
     pageContent: content,
     selectedComponentId: null,
     isDirty: false,
+    inlineEdit: null,
   };
 }
 

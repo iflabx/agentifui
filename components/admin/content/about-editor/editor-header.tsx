@@ -16,7 +16,6 @@ import { Plus, Redo2, Undo2 } from 'lucide-react';
 interface AboutEditorHeaderProps {
   canEditStructure: boolean;
   currentLocale: SupportedLocale;
-  isDirty: boolean;
   onAddSection: () => void;
   onLocaleChange: (newLocale: SupportedLocale) => void;
   onRedo: () => void;
@@ -24,14 +23,13 @@ interface AboutEditorHeaderProps {
   redoCount: number;
   sectionCount: number;
   supportedLocales: SupportedLocale[];
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, number>) => string;
   undoCount: number;
 }
 
 export function AboutEditorHeader({
   canEditStructure,
   currentLocale,
-  isDirty,
   onAddSection,
   onLocaleChange,
   onRedo,
@@ -97,7 +95,7 @@ export function AboutEditorHeader({
               disabled={undoCount === 0}
             >
               <Undo2 className="mr-2 h-4 w-4" />
-              Undo
+              {t('common.undo')}
             </Button>
             <Button
               variant="outline"
@@ -106,7 +104,7 @@ export function AboutEditorHeader({
               disabled={redoCount === 0}
             >
               <Redo2 className="mr-2 h-4 w-4" />
-              Redo
+              {t('common.redo')}
             </Button>
             <Separator orientation="vertical" className="h-8" />
             <Button
@@ -116,14 +114,19 @@ export function AboutEditorHeader({
               disabled={!canEditStructure}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Add Section
+              {t('common.addSection')}
             </Button>
           </div>
 
           <div className="flex items-center gap-2">
-            {isDirty && <Badge variant="secondary">Unsaved</Badge>}
-            {!canEditStructure && <Badge variant="outline">Text Only</Badge>}
-            <Badge variant="outline">{sectionCount} sections</Badge>
+            {!canEditStructure && (
+              <Badge variant="outline" className="whitespace-normal">
+                {t('common.textOnly')}
+              </Badge>
+            )}
+            <Badge variant="outline">
+              {t('common.sectionCount', { count: sectionCount })}
+            </Badge>
           </div>
         </div>
       </div>

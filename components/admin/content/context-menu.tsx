@@ -7,7 +7,7 @@ import type { ComponentInstance } from '@lib/types/about-page-components';
 import { cn } from '@lib/utils';
 import { Trash2, X } from 'lucide-react';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface ContextMenuProps {
   x: number;
@@ -24,7 +24,9 @@ function getEditablePropertyEntries(
   isStructureLocked: boolean
 ): Array<[string, unknown]> {
   if (!isStructureLocked) {
-    return Object.entries(component.props);
+    return Object.entries(component.props).filter(
+      ([key]) => !key.startsWith('_')
+    );
   }
 
   switch (component.type) {
@@ -56,37 +58,43 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onClose,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const active = useRef(false);
   const [position, setPosition] = useState({ x, y });
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!modalRef.current) {
-      return;
-    }
+  useLayoutEffect(() => {
+    active.current = true;
+    const trigger = document.activeElement;
+    modalRef.current?.focus();
+    return () => {
+      active.current = false;
+      if (trigger instanceof HTMLElement) {
+        trigger.focus();
+      }
+    };
+  }, []);
 
+  useLayoutEffect(() => {
     const modal = modalRef.current;
-    const rect = modal.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    if (!modal) return;
 
-    let nextX = x;
-    let nextY = y;
-
-    if (x + rect.width > viewportWidth) {
-      nextX = viewportWidth - rect.width - 20;
-    }
-    if (y + rect.height > viewportHeight) {
-      nextY = viewportHeight - rect.height - 20;
-    }
-    if (nextX < 20) {
-      nextX = 20;
-    }
-    if (nextY < 20) {
-      nextY = 20;
-    }
-
-    setPosition({ x: nextX, y: nextY });
+    const margin = 16;
+    const adjustPosition = () => {
+      const { width, height } = modal.getBoundingClientRect();
+      setPosition({
+        x: Math.max(margin, Math.min(x, window.innerWidth - width - margin)),
+        y: Math.max(margin, Math.min(y, window.innerHeight - height - margin)),
+      });
+    };
+    adjustPosition();
+    const observer = new ResizeObserver(adjustPosition);
+    observer.observe(modal);
+    window.addEventListener('resize', adjustPosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', adjustPosition);
+    };
   }, [x, y]);
 
   useEffect(() => {
@@ -142,8 +150,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
       <div
         ref={modalRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-labelledby="content-component-properties-title"
         className={cn(
-          'fixed z-50 max-h-96 w-80 overflow-y-auto',
+          'fixed z-50 max-h-[min(80dvh,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto',
           'rounded-lg border shadow-lg',
           'border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800'
         )}
@@ -154,7 +165,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       >
         <div className="border-b border-stone-200 p-3 dark:border-stone-700">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-stone-900 capitalize dark:text-stone-100">
+            <h3
+              id="content-component-properties-title"
+              className="text-sm font-medium text-stone-900 capitalize dark:text-stone-100"
+            >
               {component.type} Properties
             </h3>
             <div className="flex items-center gap-2">
@@ -217,12 +231,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         <ImageUploadDialog
           isOpen={isUploadDialogOpen}
           onClose={() => setIsUploadDialogOpen(false)}
-          onUploadSuccess={(url, path) => {
-            onPropsChange({
-              ...component.props,
-              src: url,
-              _imagePath: path,
-            });
+          onUploadSuccess={(url, path, previewUrl) => {
+            if (active.current) {
+              onPropsChange({
+                src: url,
+                _imagePath: path,
+                _imagePreviewUrl: previewUrl,
+              });
+            }
           }}
           userId={userId}
         />

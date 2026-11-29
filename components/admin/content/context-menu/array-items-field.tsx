@@ -79,7 +79,8 @@ export function ArrayItemsField({
                           onChange={e =>
                             onItemChange(index, itemKey, e.target.value)
                           }
-                          className="min-h-[40px] text-xs"
+                          rows={4}
+                          className="resize-y text-xs"
                           placeholder={`Enter ${itemKey}`}
                         />
                       )}

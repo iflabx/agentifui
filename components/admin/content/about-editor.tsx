@@ -2,19 +2,14 @@
 
 import type { SupportedLocale } from '@lib/config/language-config';
 import { useAboutEditorStore } from '@lib/stores/about-editor-store';
-import type { AboutTranslationData } from '@lib/types/about-page-components';
 import { cn } from '@lib/utils';
-import {
-  useDebouncedCallback,
-  useThrottledCallback,
-} from '@lib/utils/performance';
 
 import {
   type KeyboardEvent,
   type MouseEvent,
   useCallback,
-  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -22,32 +17,23 @@ import { useTranslations } from 'next-intl';
 
 import { AboutEditorCanvas } from './about-editor/canvas';
 import { AboutEditorHeader } from './about-editor/editor-header';
-import {
-  buildPageContent,
-  createTranslationFromPageContent,
-  findComponentById,
-  getDynamicTranslation,
-} from './about-editor/helpers';
+import { findComponentById } from './about-editor/helpers';
 import ComponentPalette from './component-palette';
 import { ContextMenu } from './context-menu';
 import { DndContextWrapper } from './dnd-context';
 
 interface AboutEditorProps {
-  translations: Record<SupportedLocale, AboutTranslationData>;
   currentLocale: SupportedLocale;
   supportedLocales: SupportedLocale[];
-  onTranslationsChange: (
-    newTranslations: Record<SupportedLocale, AboutTranslationData>
-  ) => void;
   onLocaleChange: (newLocale: SupportedLocale) => void;
+  isReadOnly: boolean;
 }
 
 export function AboutEditor({
-  translations,
   currentLocale,
   supportedLocales,
-  onTranslationsChange,
   onLocaleChange,
+  isReadOnly,
 }: AboutEditorProps) {
   const t = useTranslations('pages.admin.content.editor');
   const isStructureLocked = currentLocale !== 'en-US';
@@ -57,18 +43,16 @@ export function AboutEditor({
     y: number;
     componentId: string;
   } | null>(null);
-  const [editingComponent, setEditingComponent] = useState<{
-    componentId: string;
-    content: string;
-  } | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const {
     pageContent,
     selectedComponentId,
     undoStack,
     redoStack,
-    isDirty,
-    setPageContent,
+    inlineEdit,
+    setInlineEdit,
+    commitInlineEdit,
     setSelectedComponent,
     updateComponentProps,
     deleteComponent,
@@ -77,76 +61,12 @@ export function AboutEditor({
     addSection,
     undo,
     redo,
-    setCurrentLanguage,
   } = useAboutEditorStore();
-
-  const currentTranslation = useMemo(
-    () => getDynamicTranslation(translations, currentLocale),
-    [translations, currentLocale]
-  );
 
   const contextMenuComponent = useMemo(
     () => findComponentById(pageContent, contextMenu?.componentId),
     [pageContent, contextMenu?.componentId]
   );
-
-  useEffect(() => {
-    const content = buildPageContent(currentTranslation);
-    if (content) {
-      setPageContent(content);
-    }
-    setCurrentLanguage(currentLocale);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLocale, setCurrentLanguage, setPageContent]);
-
-  const debouncedSave = useDebouncedCallback(
-    useCallback(async () => {
-      if (!pageContent) {
-        return;
-      }
-
-      const updatedTranslation = createTranslationFromPageContent(
-        currentTranslation,
-        pageContent
-      );
-
-      onTranslationsChange({
-        ...translations,
-        [currentLocale]: updatedTranslation,
-      });
-    }, [
-      currentLocale,
-      currentTranslation,
-      onTranslationsChange,
-      pageContent,
-      translations,
-    ]),
-    100,
-    [currentLocale, currentTranslation, pageContent, translations]
-  );
-
-  useEffect(() => {
-    if (pageContent) {
-      debouncedSave();
-    }
-  }, [pageContent, debouncedSave]);
-
-  const throttledPropsChange = useThrottledCallback(
-    useCallback(
-      (newProps: Record<string, unknown>) => {
-        if (selectedComponentId) {
-          updateComponentProps(selectedComponentId, newProps);
-          debouncedSave();
-        }
-      },
-      [debouncedSave, selectedComponentId, updateComponentProps]
-    ),
-    100,
-    [selectedComponentId, updateComponentProps]
-  );
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handlePropsChange = throttledPropsChange;
 
   const handleDeleteComponent = useCallback(
     (componentId: string) => {
@@ -159,15 +79,10 @@ export function AboutEditor({
     [deleteComponent, isStructureLocked]
   );
 
-  const focusEditorContainer = () => {
-    const container = document.querySelector('[tabindex="0"]') as HTMLElement;
-    container?.focus();
-  };
-
   const handleComponentClick = useCallback(
     (componentId: string) => {
       setSelectedComponent(componentId);
-      focusEditorContainer();
+      editorRef.current?.focus();
     },
     [setSelectedComponent]
   );
@@ -188,67 +103,52 @@ export function AboutEditor({
         y: event.clientY,
         componentId,
       });
-      focusEditorContainer();
     },
     [pageContent, setSelectedComponent]
   );
 
-  const handleContextMenuPropsChange = useCallback(
-    (newProps: Record<string, unknown>) => {
-      if (contextMenu?.componentId) {
-        updateComponentProps(contextMenu.componentId, newProps);
-        debouncedSave();
-      }
-    },
-    [contextMenu?.componentId, debouncedSave, updateComponentProps]
-  );
+  const handleEditProperties = (
+    event: MouseEvent<HTMLButtonElement>,
+    componentId: string
+  ) => {
+    const anchor = event.currentTarget.getBoundingClientRect();
+    setSelectedComponent(componentId);
+    setContextMenu({ x: anchor.left, y: anchor.bottom, componentId });
+  };
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Delete' && selectedComponentId && !isStructureLocked) {
       event.preventDefault();
       handleDeleteComponent(selectedComponentId);
     }
-    if (event.key === 'Escape' && editingComponent) {
+    if (event.key === 'Escape' && inlineEdit) {
       event.preventDefault();
-      setEditingComponent(null);
+      setInlineEdit(null);
     }
   };
 
   const handleDoubleClick = useCallback(
     (componentId: string) => {
       const targetComponent = findComponentById(pageContent, componentId);
-      if (targetComponent?.props.content) {
-        setEditingComponent({
+      if (typeof targetComponent?.props.content === 'string') {
+        setInlineEdit({
           componentId,
-          content: String(targetComponent.props.content || ''),
+          content: targetComponent.props.content,
         });
       }
     },
-    [pageContent]
+    [pageContent, setInlineEdit]
   );
 
-  const handleSaveEdit = useCallback(() => {
-    if (!editingComponent) {
-      return;
-    }
-
-    updateComponentProps(editingComponent.componentId, {
-      content: editingComponent.content,
-    });
-    setEditingComponent(null);
-    debouncedSave();
-  }, [debouncedSave, editingComponent, updateComponentProps]);
-
-  const handleEditInputChange = useCallback((value: string) => {
-    setEditingComponent(prev =>
-      prev
-        ? {
-            ...prev,
-            content: value,
-          }
-        : null
-    );
-  }, []);
+  const handleEditInputChange = useCallback(
+    (value: string) => {
+      const { inlineEdit: currentEdit } = useAboutEditorStore.getState();
+      if (currentEdit) {
+        setInlineEdit({ ...currentEdit, content: value });
+      }
+    },
+    [setInlineEdit]
+  );
 
   const handleGlobalContextMenu = useCallback(
     (event: MouseEvent) => {
@@ -281,9 +181,11 @@ export function AboutEditor({
 
   return (
     <DndContextWrapper
-      onDragEnd={isStructureLocked ? () => false : handleDragEnd}
+      onDragEnd={isStructureLocked || isReadOnly ? () => false : handleDragEnd}
     >
       <div
+        ref={editorRef}
+        inert={isReadOnly}
         className="flex h-full flex-col focus:outline-none"
         tabIndex={0}
         onKeyDown={handleKeyDown}
@@ -291,7 +193,6 @@ export function AboutEditor({
         <AboutEditorHeader
           canEditStructure={!isStructureLocked}
           currentLocale={currentLocale}
-          isDirty={isDirty}
           onAddSection={() => addSection('single-column')}
           onLocaleChange={onLocaleChange}
           onRedo={redo}
@@ -314,30 +215,34 @@ export function AboutEditor({
           </div>
 
           <AboutEditorCanvas
-            editingComponentId={editingComponent?.componentId || null}
-            editingContent={editingComponent?.content || null}
+            editingComponentId={inlineEdit?.componentId ?? null}
+            editingContent={inlineEdit?.content ?? null}
             isStructureLocked={isStructureLocked}
-            onCancelEdit={() => setEditingComponent(null)}
+            onCancelEdit={() => setInlineEdit(null)}
             onComponentClick={handleComponentClick}
             onComponentContextMenu={handleContextMenu}
             onDeleteSection={deleteSection}
             onDoubleClick={handleDoubleClick}
             onEditChange={handleEditInputChange}
+            onEditProperties={handleEditProperties}
             onGlobalContextMenu={handleGlobalContextMenu}
-            onSaveEdit={handleSaveEdit}
+            onSaveEdit={commitInlineEdit}
             pageContent={pageContent}
             selectedComponentId={selectedComponentId}
           />
         </div>
       </div>
 
-      {contextMenu && contextMenuComponent && (
+      {!isReadOnly && contextMenu && contextMenuComponent && (
         <ContextMenu
+          key={contextMenuComponent.id}
           x={contextMenu.x}
           y={contextMenu.y}
           component={contextMenuComponent}
           isStructureLocked={isStructureLocked}
-          onPropsChange={handleContextMenuPropsChange}
+          onPropsChange={props =>
+            updateComponentProps(contextMenuComponent.id, props)
+          }
           onDelete={handleDeleteComponent}
           onClose={() => setContextMenu(null)}
         />

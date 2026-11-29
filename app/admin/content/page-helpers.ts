@@ -13,6 +13,23 @@ import {
   migrateHomeTranslationData,
 } from '@lib/utils/data-migration';
 
+export function withoutImagePreviews(content: PageContent): PageContent {
+  return {
+    ...content,
+    sections: content.sections.map(section => ({
+      ...section,
+      columns: section.columns.map(column =>
+        column.map(component => {
+          if (component.type !== 'image') return component;
+          const props = { ...component.props };
+          delete props._imagePreviewUrl;
+          return { ...component, props };
+        })
+      ),
+    })),
+  };
+}
+
 export interface FeatureCard {
   title: string;
   description: string;

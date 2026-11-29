@@ -5,9 +5,9 @@ import { AboutPreview } from '@components/admin/content/about-preview';
 import { EditorSkeleton } from '@components/admin/content/editor-skeleton';
 import { HomePreviewDynamic } from '@components/admin/content/home-preview-dynamic';
 import { PreviewToolbar } from '@components/admin/content/preview-toolbar';
+import { Button } from '@components/ui/button';
 import { ConfirmDialog } from '@components/ui/confirm-dialog';
 import { ResizableSplitPane } from '@components/ui/resizable-split-pane';
-import { getCurrentUser } from '@lib/auth/better-auth/http-client';
 import {
   type SupportedLocale,
   getCurrentLocaleFromCookie,
@@ -16,552 +16,344 @@ import {
 import { formatUiErrorMessage, toUiError } from '@lib/errors/ui-error';
 import { clearPageContentCache } from '@lib/hooks/use-page-content';
 import { ContentPageService } from '@lib/services/admin/content/translation-service';
-import { cleanupUnusedImages } from '@lib/services/content-image-upload-service';
-import { useAboutEditorStore } from '@lib/stores/about-editor-store';
+import {
+  getAboutEditorDraft,
+  useAboutEditorStore,
+} from '@lib/stores/about-editor-store';
 import type { AboutTranslationData } from '@lib/types/about-page-components';
 import { cn } from '@lib/utils';
-import type { HomeTranslationData } from '@lib/utils/data-migration';
 import { toast } from 'sonner';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslations } from 'next-intl';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 
 import { ContentFullscreenPreview } from '@/admin/content/fullscreen-preview';
 import { ContentManagementHeader } from '@/admin/content/page-header';
 import {
-  collectAllSections,
-  convertAboutTranslationsToHomeTranslations,
-  convertHomeTranslationsToAboutTranslations,
   createPageContentFromAboutTranslation,
   createPageContentFromHomeTranslation,
-  transformToHomePreviewConfig,
+  withoutImagePreviews,
 } from '@/admin/content/page-helpers';
 import { ContentSaveActions } from '@/admin/content/page-save-actions';
 
+type ContentTab = 'about' | 'home';
+type SavedContent = {
+  structureVersion: number;
+  translations: Record<SupportedLocale, AboutTranslationData>;
+};
+type LoadResult = {
+  tab: ContentTab;
+  attempt: number;
+  content: SavedContent | null;
+};
+
+function setTabInUrl(tab: ContentTab) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', tab);
+  window.history.replaceState(null, '', url);
+}
+
 export default function ContentManagementPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const requestedTab = searchParams?.get('tab') === 'home' ? 'home' : 'about';
   const t = useTranslations('pages.admin.content.page');
+  const loadingText = useTranslations('loading');
 
-  const {
-    setPageContent: setRenderedEditorPageContent,
-    reset: resetRenderedEditor,
-  } = useAboutEditorStore();
-
-  const [activeTab, setActiveTab] = useState<'about' | 'home'>('about');
+  const [activeTab, setActiveTab] = useState<ContentTab>(requestedTab);
   const [showPreview, setShowPreview] = useState(true);
   const [previewDevice, setPreviewDevice] = useState<
     'desktop' | 'tablet' | 'mobile'
   >('desktop');
-  const [isSaving, setIsSaving] = useState(false);
-  const [isTranslating, setIsTranslating] = useState(false);
+  const [writeKind, setWriteKind] = useState<'save' | 'translate' | null>(null);
+  const writing = useRef(false);
   const [showFullscreenPreview, setShowFullscreenPreview] = useState(false);
   const [isTranslateConfirmOpen, setIsTranslateConfirmOpen] = useState(false);
   const [isStructureConflictOpen, setIsStructureConflictOpen] = useState(false);
-
-  const [aboutTranslations, setAboutTranslations] = useState<Record<
-    SupportedLocale,
-    AboutTranslationData
-  > | null>(null);
-  const [originalAboutTranslations, setOriginalAboutTranslations] =
-    useState<Record<SupportedLocale, AboutTranslationData> | null>(null);
-
-  const [homeTranslations, setHomeTranslations] = useState<Record<
-    SupportedLocale,
-    HomeTranslationData
-  > | null>(null);
-  const [originalHomeTranslations, setOriginalHomeTranslations] =
-    useState<Record<SupportedLocale, HomeTranslationData> | null>(null);
-  const [aboutStructureVersion, setAboutStructureVersion] = useState<
-    number | null
-  >(null);
-  const [homeStructureVersion, setHomeStructureVersion] = useState<
-    number | null
-  >(null);
-
-  const [currentLocale, setCurrentLocale] = useState<SupportedLocale>(
-    getCurrentLocaleFromCookie()
+  const [currentLocale, setCurrentLocale] = useState(
+    getCurrentLocaleFromCookie
   );
-  const [supportedLocales, setSupportedLocales] = useState<SupportedLocale[]>(
-    []
+  const [attempt, setAttempt] = useState(0);
+  const [loadResult, setLoadResult] = useState<LoadResult | null>(null);
+
+  const pageContent = useAboutEditorStore(state => state.pageContent);
+  const inlineEdit = useAboutEditorStore(state => state.inlineEdit);
+  const currentResult =
+    loadResult?.tab === activeTab && loadResult.attempt === attempt
+      ? loadResult
+      : null;
+  const saved = currentResult?.content;
+  const translation = saved?.translations[currentLocale];
+  const baseline = useMemo(() => {
+    if (!translation) {
+      return null;
+    }
+    return activeTab === 'home'
+      ? createPageContentFromHomeTranslation(translation)
+      : createPageContentFromAboutTranslation(translation);
+  }, [activeTab, translation]);
+  const draft = useMemo(
+    () => getAboutEditorDraft(pageContent, inlineEdit),
+    [pageContent, inlineEdit]
   );
-  const [isLoading, setIsLoading] = useState(true);
+  const hasChanges =
+    Boolean(baseline && draft) &&
+    JSON.stringify(baseline?.sections) !== JSON.stringify(draft?.sections);
+  const isWriting = writeKind !== null;
+  const canWrite = Boolean(saved && baseline);
+  const translateDisabledReason = hasChanges
+    ? t('messages.translateAllRequiresSavedChanges')
+    : undefined;
+
+  useLayoutEffect(() => {
+    const store = useAboutEditorStore.getState();
+    store.reset();
+    if (baseline) {
+      store.setPageContent(baseline);
+      store.setCurrentLanguage(currentLocale);
+    }
+  }, [baseline, currentLocale]);
 
   useEffect(() => {
-    const loadTranslations = async () => {
-      setIsLoading(true);
-      try {
-        if (activeTab === 'about') {
-          const response = await ContentPageService.getAboutPageTranslations();
-          setAboutTranslations(response.translations);
-          setOriginalAboutTranslations(response.translations);
-          setAboutStructureVersion(response.structureVersion);
-        } else {
-          const response = await ContentPageService.getHomePageTranslations();
-          setHomeTranslations(response.translations);
-          setOriginalHomeTranslations(response.translations);
-          setHomeStructureVersion(response.structureVersion);
-        }
+    let current = true;
+    const load =
+      activeTab === 'home'
+        ? ContentPageService.getHomePageTranslations<AboutTranslationData>()
+        : ContentPageService.getAboutPageTranslations<AboutTranslationData>();
 
-        if (supportedLocales.length === 0) {
-          const locales = ContentPageService.getSupportedLanguages();
-          setSupportedLocales(locales);
+    void load.then(
+      content => {
+        if (current) {
+          setLoadResult({ tab: activeTab, attempt, content });
         }
-      } catch (error) {
-        console.error(`Failed to load ${activeTab} translations:`, error);
-        toast.error(t('messages.loadFailed'));
-      } finally {
-        setIsLoading(false);
+      },
+      error => {
+        if (current) {
+          console.error(`Failed to load ${activeTab} translations:`, error);
+          setLoadResult({ tab: activeTab, attempt, content: null });
+        }
       }
-    };
+    );
 
-    void loadTranslations();
-  }, [activeTab, supportedLocales.length, t]);
+    return () => {
+      current = false;
+    };
+  }, [activeTab, attempt]);
 
   useEffect(() => {
-    const tab = searchParams?.get('tab');
-    if (tab === 'about' || tab === 'home') {
-      setActiveTab(tab);
+    if (requestedTab !== activeTab) {
+      if (hasChanges || writing.current) {
+        setTabInUrl(activeTab);
+      } else {
+        setActiveTab(requestedTab);
+        setAttempt(count => count + 1);
+      }
     }
-  }, [searchParams]);
+  }, [activeTab, hasChanges, requestedTab]);
 
-  const hasCurrentLocaleChanges = useMemo(() => {
-    if (activeTab === 'about') {
-      return (
-        JSON.stringify(aboutTranslations?.[currentLocale] ?? null) !==
-        JSON.stringify(originalAboutTranslations?.[currentLocale] ?? null)
-      );
+  useEffect(() => {
+    if (!hasChanges && !isWriting) {
+      return;
     }
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [hasChanges, isWriting]);
 
-    return (
-      JSON.stringify(homeTranslations?.[currentLocale] ?? null) !==
-      JSON.stringify(originalHomeTranslations?.[currentLocale] ?? null)
-    );
-  }, [
-    activeTab,
-    aboutTranslations,
-    currentLocale,
-    homeTranslations,
-    originalAboutTranslations,
-    originalHomeTranslations,
-  ]);
-
-  const blockNavigationOnUnsavedChanges = useCallback(() => {
-    if (!hasCurrentLocaleChanges) {
+  const canSwitch = () => {
+    if (writing.current) {
       return false;
     }
-
-    toast.warning(t('messages.saveOrResetBeforeSwitch'));
+    if (hasChanges) {
+      toast.warning(t('messages.saveOrResetBeforeSwitch'));
+      return false;
+    }
     return true;
-  }, [hasCurrentLocaleChanges, t]);
-
-  const handleTabChange = (tab: 'about' | 'home') => {
-    if (tab === activeTab) {
-      return;
-    }
-    if (blockNavigationOnUnsavedChanges()) {
-      return;
-    }
-    setActiveTab(tab);
-    const params = new URLSearchParams(searchParams?.toString() ?? '');
-    params.set('tab', tab);
-    router.push(`?${params.toString()}`, { scroll: false });
   };
 
-  const handleLocaleChange = (newLocale: SupportedLocale) => {
-    if (newLocale === currentLocale) {
-      return;
+  const handleTabChange = (tab: ContentTab) => {
+    if (tab !== activeTab && canSwitch()) {
+      setTabInUrl(tab);
     }
-    if (blockNavigationOnUnsavedChanges()) {
-      return;
-    }
-
-    setCurrentLocale(newLocale);
   };
 
-  const cleanupUnusedImagesAfterSave = async (
-    translations: Record<string, AboutTranslationData | HomeTranslationData>,
-    isHome: boolean,
-    userId: string
+  const handleLocaleChange = (locale: SupportedLocale) => {
+    if (locale !== currentLocale && canSwitch()) {
+      setCurrentLocale(locale);
+    }
+  };
+
+  const resetDraft = () => {
+    if (!baseline || writing.current) {
+      return;
+    }
+    const store = useAboutEditorStore.getState();
+    store.reset();
+    store.setPageContent(baseline);
+    store.setCurrentLanguage(currentLocale);
+  };
+
+  const runWrite = async (
+    kind: 'save' | 'translate',
+    write: () => Promise<SavedContent | null>
   ) => {
+    if (writing.current) {
+      return;
+    }
+    writing.current = true;
+    setWriteKind(kind);
     try {
-      const allSections = collectAllSections(translations, isHome);
-      return await cleanupUnusedImages(allSections, userId);
-    } catch (cleanupError) {
-      console.error('Failed to cleanup unused images:', cleanupError);
-      toast.warning(t('messages.cleanupFailed'));
-      return 0;
+      const result = await write();
+      if (result) {
+        setLoadResult({ tab: activeTab, attempt, content: result });
+        clearPageContentCache(activeTab);
+      }
+    } catch (error) {
+      console.error('Content write failed:', error);
+      const uiError = toUiError(
+        error,
+        t(
+          kind === 'save'
+            ? 'messages.saveFailed'
+            : 'messages.translateAllFailed'
+        )
+      );
+      if (uiError.code === 'ADMIN_CONTENT_STRUCTURE_CONFLICT') {
+        setIsStructureConflictOpen(true);
+      } else {
+        toast.error(formatUiErrorMessage(uiError));
+      }
+    } finally {
+      writing.current = false;
+      setWriteKind(null);
     }
   };
 
   const handleSave = async () => {
-    setIsSaving(true);
-    try {
-      const user = await getCurrentUser();
-      let cleanupCount = 0;
-
-      if (activeTab === 'about' && aboutTranslations?.[currentLocale]) {
-        if (aboutStructureVersion === null) {
-          throw new Error('Missing about structure version');
-        }
-
-        const result =
-          currentLocale === 'en-US'
+    const latest = useAboutEditorStore.getState();
+    const draft = getAboutEditorDraft(latest.pageContent, latest.inlineEdit);
+    if (!saved || !draft) {
+      return;
+    }
+    await runWrite('save', async () => {
+      const content = withoutImagePreviews(draft);
+      const version = saved.structureVersion;
+      const result =
+        activeTab === 'home'
+          ? currentLocale === 'en-US'
+            ? await ContentPageService.updateHomePageStructure(content, version)
+            : await ContentPageService.updateHomePageLocale(
+                currentLocale,
+                content,
+                version
+              )
+          : currentLocale === 'en-US'
             ? await ContentPageService.updateAboutPageStructure(
-                aboutTranslations[currentLocale],
-                aboutStructureVersion
+                content,
+                version
               )
             : await ContentPageService.updateAboutPageLocale(
                 currentLocale,
-                aboutTranslations[currentLocale],
-                aboutStructureVersion
+                content,
+                version
               );
-        setAboutTranslations(result.translations);
-        setOriginalAboutTranslations(result.translations);
-        setAboutStructureVersion(result.structureVersion);
-        const content = createPageContentFromAboutTranslation(
-          result.translations[currentLocale] || ({} as AboutTranslationData)
-        );
-        if (content) {
-          resetRenderedEditor();
-          setRenderedEditorPageContent(content);
-        }
-
-        if (user?.id) {
-          cleanupCount = await cleanupUnusedImagesAfterSave(
-            result.translations,
-            false,
-            user.id
-          );
-        }
-      } else if (activeTab === 'home' && homeTranslations?.[currentLocale]) {
-        if (homeStructureVersion === null) {
-          throw new Error('Missing home structure version');
-        }
-
-        const result =
-          currentLocale === 'en-US'
-            ? await ContentPageService.updateHomePageStructure(
-                homeTranslations[currentLocale],
-                homeStructureVersion
-              )
-            : await ContentPageService.updateHomePageLocale(
-                currentLocale,
-                homeTranslations[currentLocale],
-                homeStructureVersion
-              );
-        setHomeTranslations(result.translations);
-        setOriginalHomeTranslations(result.translations);
-        setHomeStructureVersion(result.structureVersion);
-        const content = createPageContentFromHomeTranslation(
-          result.translations[currentLocale] || ({} as HomeTranslationData)
-        );
-        if (content) {
-          resetRenderedEditor();
-          setRenderedEditorPageContent(content);
-        }
-
-        if (user?.id) {
-          cleanupCount = await cleanupUnusedImagesAfterSave(
-            result.translations,
-            true,
-            user.id
-          );
-        }
-      } else {
-        throw new Error('Missing current locale content');
-      }
-
-      clearPageContentCache(activeTab);
-
-      if (cleanupCount > 0) {
-        toast.success(
-          `${t('messages.saveSuccess')} ${t('messages.cleanupImages', { count: cleanupCount })}`
-        );
-      } else {
-        toast.success(t('messages.saveSuccess'));
-      }
-    } catch (error) {
-      console.error('Save configuration failed:', error);
-      const uiError = toUiError(error, t('messages.saveFailed'));
-      if (uiError.code === 'ADMIN_CONTENT_STRUCTURE_CONFLICT') {
-        setIsStructureConflictOpen(true);
-      } else {
-        toast.error(formatUiErrorMessage(uiError));
-      }
-    } finally {
-      setIsSaving(false);
-    }
+      toast.success(t('messages.saveSuccess'));
+      return result;
+    });
   };
 
   const executeTranslateAllLanguages = async () => {
-    setIsTranslating(true);
-    try {
-      setIsTranslateConfirmOpen(false);
-      if (activeTab === 'about' && aboutTranslations?.[currentLocale]) {
-        if (aboutStructureVersion === null) {
-          throw new Error('Missing about structure version');
-        }
-
-        const result =
-          await ContentPageService.translateAllPageTranslations<AboutTranslationData>(
-            {
-              section: 'pages.about',
-              sourceLocale: currentLocale,
-              sourceData: aboutTranslations[currentLocale],
-              basedOnStructureVersion: aboutStructureVersion,
-              mode: 'overwrite',
-            }
-          );
-
-        setAboutTranslations(result.translations);
-        setOriginalAboutTranslations(result.translations);
-        setAboutStructureVersion(result.structureVersion);
-        const content = createPageContentFromAboutTranslation(
-          result.translations[currentLocale] || ({} as AboutTranslationData)
-        );
-        if (content) {
-          resetRenderedEditor();
-          setRenderedEditorPageContent(content);
-        }
-        const failedLocales = result.results
-          .filter(item => item.status === 'failed')
-          .map(item => item.locale);
-        if (failedLocales.length === 0 && result.success) {
-          toast.success(t('messages.translateAllSuccess'));
-        } else if (failedLocales.length < result.results.length) {
-          toast.warning(
-            `${t('messages.translateAllPartial', {
-              successCount: result.results.length - failedLocales.length,
-              failedCount: failedLocales.length,
-            })}: ${failedLocales.join(', ')}`
-          );
-        } else {
-          toast.error(
-            `${t('messages.translateAllFailed')}: ${failedLocales.join(', ')}`
-          );
-        }
-      } else if (activeTab === 'home' && homeTranslations?.[currentLocale]) {
-        if (homeStructureVersion === null) {
-          throw new Error('Missing home structure version');
-        }
-
-        const result =
-          await ContentPageService.translateAllPageTranslations<HomeTranslationData>(
-            {
-              section: 'pages.home',
-              sourceLocale: currentLocale,
-              sourceData: homeTranslations[currentLocale],
-              basedOnStructureVersion: homeStructureVersion,
-              mode: 'overwrite',
-            }
-          );
-
-        setHomeTranslations(result.translations);
-        setOriginalHomeTranslations(result.translations);
-        setHomeStructureVersion(result.structureVersion);
-        const content = createPageContentFromHomeTranslation(
-          result.translations[currentLocale] || ({} as HomeTranslationData)
-        );
-        if (content) {
-          resetRenderedEditor();
-          setRenderedEditorPageContent(content);
-        }
-        const failedLocales = result.results
-          .filter(item => item.status === 'failed')
-          .map(item => item.locale);
-        if (failedLocales.length === 0 && result.success) {
-          toast.success(t('messages.translateAllSuccess'));
-        } else if (failedLocales.length < result.results.length) {
-          toast.warning(
-            `${t('messages.translateAllPartial', {
-              successCount: result.results.length - failedLocales.length,
-              failedCount: failedLocales.length,
-            })}: ${failedLocales.join(', ')}`
-          );
-        } else {
-          toast.error(
-            `${t('messages.translateAllFailed')}: ${failedLocales.join(', ')}`
-          );
-        }
-      } else {
-        throw new Error('Missing source translation data');
-      }
-
-      clearPageContentCache(activeTab);
-    } catch (error) {
-      console.error('Translate all languages failed:', error);
-      const uiError = toUiError(error, t('messages.translateAllFailed'));
-      if (uiError.code === 'ADMIN_CONTENT_STRUCTURE_CONFLICT') {
-        setIsStructureConflictOpen(true);
-      } else {
-        toast.error(formatUiErrorMessage(uiError));
-      }
-    } finally {
-      setIsTranslating(false);
-    }
-  };
-
-  const handleTranslateAllLanguages = () => {
-    if (hasCurrentLocaleChanges) {
-      toast.warning(t('messages.translateAllRequiresSavedChanges'));
+    setIsTranslateConfirmOpen(false);
+    if (!saved || !translation || !baseline || hasChanges) {
       return;
     }
-
-    setIsTranslateConfirmOpen(true);
-  };
-
-  const handleReset = () => {
-    if (activeTab === 'about' && originalAboutTranslations) {
-      setAboutTranslations(current =>
-        current
-          ? {
-              ...current,
-              [currentLocale]:
-                originalAboutTranslations[currentLocale] ||
-                ({} as AboutTranslationData),
-            }
-          : current
-      );
-      const content = createPageContentFromAboutTranslation(
-        originalAboutTranslations[currentLocale] || ({} as AboutTranslationData)
-      );
-
-      if (content) {
-        resetRenderedEditor();
-        setRenderedEditorPageContent(content);
+    await runWrite('translate', async () => {
+      const result =
+        await ContentPageService.translateAllPageTranslations<AboutTranslationData>(
+          {
+            section: activeTab === 'about' ? 'pages.about' : 'pages.home',
+            sourceLocale: currentLocale,
+            sourceData: { ...translation, ...withoutImagePreviews(baseline) },
+            basedOnStructureVersion: saved.structureVersion,
+            mode: 'overwrite',
+          }
+        );
+      const failed = result.results.filter(item => item.status === 'failed');
+      const failedLocales = failed.map(item => item.locale).join(', ');
+      if (failed.length === 0 && result.success) {
+        toast.success(t('messages.translateAllSuccess'));
+      } else if (result.success) {
+        toast.warning(
+          `${t('messages.translateAllPartial', {
+            successCount: result.results.length - failed.length,
+            failedCount: failed.length,
+          })}: ${failedLocales}`
+        );
+      } else {
+        toast.error(`${t('messages.translateAllFailed')}: ${failedLocales}`);
+        return null;
       }
-      return;
-    }
-
-    if (activeTab === 'home' && originalHomeTranslations) {
-      setHomeTranslations(current =>
-        current
-          ? {
-              ...current,
-              [currentLocale]:
-                originalHomeTranslations[currentLocale] ||
-                ({} as HomeTranslationData),
-            }
-          : current
-      );
-      const content = createPageContentFromHomeTranslation(
-        originalHomeTranslations[currentLocale] || ({} as HomeTranslationData)
-      );
-
-      if (content) {
-        resetRenderedEditor();
-        setRenderedEditorPageContent(content);
-      }
-    }
+      return result;
+    });
   };
 
-  const handleFullscreenPreview = () => {
-    setShowFullscreenPreview(true);
-  };
-
-  const homePreviewConfig = transformToHomePreviewConfig(
-    homeTranslations,
-    currentLocale
-  );
-  const translateConfirmMessage = t('saveActions.translateAllConfirmMessage', {
-    locale: `${getLanguageInfo(currentLocale).nativeName} (${currentLocale})`,
-  });
-  const translateDisabledReason = hasCurrentLocaleChanges
-    ? t('messages.translateAllRequiresSavedChanges')
-    : undefined;
-  const convertedHomeTranslations =
-    convertHomeTranslationsToAboutTranslations(homeTranslations);
-  const fullscreenTitle =
-    activeTab === 'about'
-      ? aboutTranslations?.[currentLocale]?.title || 'About'
-      : homePreviewConfig?.title || 'Home';
-
-  const renderEditor = () => {
-    if (isLoading) {
-      return <EditorSkeleton />;
-    }
-
-    if (activeTab === 'about') {
-      return aboutTranslations ? (
-        <AboutEditor
-          translations={aboutTranslations}
-          currentLocale={currentLocale}
-          supportedLocales={supportedLocales}
-          onTranslationsChange={setAboutTranslations}
-          onLocaleChange={handleLocaleChange}
-        />
-      ) : (
-        <div>{t('loadingEditor.about')}</div>
-      );
-    }
-
-    if (activeTab === 'home') {
-      return convertedHomeTranslations ? (
-        <AboutEditor
-          translations={convertedHomeTranslations}
-          currentLocale={currentLocale}
-          supportedLocales={supportedLocales}
-          onTranslationsChange={newTranslations => {
-            setHomeTranslations(
-              convertAboutTranslationsToHomeTranslations(newTranslations)
-            );
-          }}
-          onLocaleChange={handleLocaleChange}
-        />
-      ) : (
-        <div>{t('loadingEditor.home')}</div>
-      );
-    }
-
-    return null;
-  };
-
-  const renderPreview = () => {
-    if (activeTab === 'about') {
-      const currentTranslation = aboutTranslations?.[currentLocale];
-      return currentTranslation ? (
-        <AboutPreview
-          translation={currentTranslation}
-          previewDevice={previewDevice}
-        />
-      ) : (
-        <div>{t('loadingPreview')}</div>
-      );
-    }
-
-    if (activeTab === 'home') {
-      const currentHomeTranslation = homeTranslations?.[currentLocale];
-      return currentHomeTranslation ? (
-        <HomePreviewDynamic
-          translation={currentHomeTranslation}
-          previewDevice={previewDevice}
-        />
-      ) : (
-        <div>{t('loadingPreview')}</div>
-      );
-    }
-
-    return null;
-  };
+  const preview =
+    !canWrite || !draft ? null : activeTab === 'about' ? (
+      <AboutPreview translation={draft} previewDevice={previewDevice} />
+    ) : (
+      <HomePreviewDynamic translation={draft} previewDevice={previewDevice} />
+    );
 
   const editorPane = (
     <div className={cn('flex h-full flex-col', 'bg-white dark:bg-stone-900')}>
-      <div className="flex-1 overflow-auto px-6">{renderEditor()}</div>
-      <ContentSaveActions
-        hasChanges={hasCurrentLocaleChanges}
-        isSaving={isSaving}
-        isTranslating={isTranslating}
-        isTranslateDisabled={Boolean(translateDisabledReason)}
-        translateDisabledReason={translateDisabledReason}
-        onReset={handleReset}
-        onSave={handleSave}
-        onTranslateAll={handleTranslateAllLanguages}
-      />
+      <div className="flex-1 overflow-auto px-6">
+        {!currentResult ? (
+          <EditorSkeleton />
+        ) : !canWrite ? (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-3 p-6 text-sm"
+          >
+            <p>{t('messages.loadFailed')}</p>
+            <Button
+              variant="outline"
+              onClick={() => setAttempt(count => count + 1)}
+            >
+              {loadingText('retry')}
+            </Button>
+          </div>
+        ) : (
+          <AboutEditor
+            key={`${activeTab}:${currentLocale}`}
+            currentLocale={currentLocale}
+            supportedLocales={ContentPageService.getSupportedLanguages()}
+            onLocaleChange={handleLocaleChange}
+            isReadOnly={isWriting}
+          />
+        )}
+      </div>
+      {canWrite && (
+        <ContentSaveActions
+          hasChanges={hasChanges}
+          isSaving={writeKind === 'save'}
+          isTranslating={writeKind === 'translate'}
+          isTranslateDisabled={hasChanges}
+          translateDisabledReason={translateDisabledReason}
+          onReset={resetDraft}
+          onSave={handleSave}
+          onTranslateAll={() => setIsTranslateConfirmOpen(true)}
+        />
+      )}
     </div>
   );
+
+  const translateConfirmMessage = t('saveActions.translateAllConfirmMessage', {
+    locale: `${getLanguageInfo(currentLocale).nativeName} (${currentLocale})`,
+  });
 
   return (
     <div
@@ -573,6 +365,7 @@ export default function ContentManagementPage() {
       <ContentManagementHeader
         activeTab={activeTab}
         showPreview={showPreview}
+        tabsDisabled={isWriting}
         onShowPreview={() => setShowPreview(true)}
         onTabChange={handleTabChange}
       />
@@ -593,11 +386,9 @@ export default function ContentManagementPage() {
                   onDeviceChange={setPreviewDevice}
                   showPreview={showPreview}
                   onPreviewToggle={() => setShowPreview(!showPreview)}
-                  onFullscreenPreview={handleFullscreenPreview}
+                  onFullscreenPreview={() => setShowFullscreenPreview(true)}
                 />
-                <div className="min-h-0 flex-1 overflow-hidden">
-                  {renderPreview()}
-                </div>
+                <div className="min-h-0 flex-1 overflow-hidden">{preview}</div>
               </div>
             }
           />
@@ -609,10 +400,10 @@ export default function ContentManagementPage() {
       <ContentFullscreenPreview
         activeTab={activeTab}
         isOpen={showFullscreenPreview}
-        title={fullscreenTitle}
+        title={translation?.title}
         onClose={() => setShowFullscreenPreview(false)}
       >
-        {renderPreview()}
+        {preview}
       </ContentFullscreenPreview>
 
       <ConfirmDialog
@@ -620,7 +411,7 @@ export default function ContentManagementPage() {
         onClose={() => setIsTranslateConfirmOpen(false)}
         onConfirm={executeTranslateAllLanguages}
         title={t('saveActions.translateAllConfirmTitle')}
-        message={translateConfirmMessage}
+        message={`${translateConfirmMessage} ${t('saveActions.translateExternalNotice')}`}
         confirmText={t('saveActions.confirmTranslateAll')}
       />
 

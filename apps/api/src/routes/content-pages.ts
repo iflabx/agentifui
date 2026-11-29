@@ -3,7 +3,13 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { ApiRuntimeConfig } from '../config';
 import { buildRouteErrorPayload } from '../lib/route-error';
 import { resolveIdentityFromSession } from '../lib/session-identity';
+import { getObject, headObject } from '../lib/storage/minio-s3';
+import { validateUploadInput } from '../lib/storage/object-policy';
 import { buildTranslatedLocaleMap } from './admin-translations-auto-translate';
+import {
+  getManagedContentImagePath,
+  mapContentImageUrls,
+} from './content-page-images';
 import {
   ContentPageStructureConflictError,
   getAllMergedPageTranslations,
@@ -12,6 +18,7 @@ import {
   getSupportedLocales,
   isValidLocale,
   isValidPageName,
+  readStructureFile,
   savePageLocale,
   savePageStructure,
   saveTranslatedLocale,
@@ -108,7 +115,7 @@ export const contentPagesRoutes: FastifyPluginAsync<
     try {
       const pageContent = await getMergedPageContent(page, locale);
       reply.header('Cache-Control', 'public, max-age=60, s-maxage=300');
-      return reply.send(pageContent);
+      return reply.send(mapContentImageUrls(page, pageContent, 'public'));
     } catch (error) {
       request.log.error(
         { err: error, page, locale },
@@ -128,6 +135,52 @@ export const contentPagesRoutes: FastifyPluginAsync<
       );
     }
   });
+
+  app.get<{ Params: { page: string; componentId: string } }>(
+    '/api/content/pages/:page/images/:componentId',
+    async (request, reply) => {
+      const { page, componentId } = request.params;
+      reply.header('Cache-Control', 'no-store');
+      if (!isValidPageName(page)) return reply.code(404).send();
+
+      try {
+        const structure = await readStructureFile(page);
+        const component = structure.sections
+          .flatMap(section => section.columns.flat())
+          .find(item => item.type === 'image' && item.id === componentId);
+        const path = getManagedContentImagePath(component?.props.src);
+        if (!path) return reply.code(404).send();
+
+        const object = await headObject('content-images', path);
+        const contentType = object.contentType
+          ?.split(';')[0]
+          ?.trim()
+          .toLowerCase();
+        if (
+          !object.exists ||
+          !contentType ||
+          !validateUploadInput('content-images', {
+            contentType,
+            sizeBytes: object.contentLength ?? 0,
+          }).ok
+        ) {
+          return reply.code(404).send();
+        }
+
+        const body = await getObject('content-images', path);
+        if (!body || body.length !== object.contentLength) {
+          return reply.code(404).send();
+        }
+        return reply
+          .header('X-Content-Type-Options', 'nosniff')
+          .type(contentType)
+          .send(body);
+      } catch (error) {
+        request.log.error({ err: error, page }, 'Failed to read content image');
+        return reply.code(500).send();
+      }
+    }
+  );
 
   app.get<{
     Params: { page: string };

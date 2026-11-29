@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import React from 'react';
 
 import ComponentRenderer from './component-renderer';
+import { previewSectionColumns } from './preview-layout';
 
 interface AboutPreviewProps {
   /**
@@ -133,16 +134,7 @@ export function AboutPreview({
             }}
             className="w-full"
           >
-            <div
-              className={cn(
-                'gap-8',
-                section.layout === 'single-column' && 'space-y-8',
-                section.layout === 'two-column' &&
-                  'grid grid-cols-1 md:grid-cols-2',
-                section.layout === 'three-column' &&
-                  'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-              )}
-            >
+            <div className={cn('gap-8', previewSectionColumns[section.layout])}>
               {section.columns.map((column, columnIndex) => (
                 <div key={columnIndex} className="space-y-8">
                   {column.map((component, componentIndex) => (
@@ -174,12 +166,23 @@ export function AboutPreview({
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center justify-center',
+        'h-full w-full overflow-auto',
         previewDevice !== 'desktop' && 'p-4'
       )}
     >
-      <div className={deviceStyles.container}>
-        <div className={cn(deviceStyles.screen, colors.bgClass)}>
+      <div
+        className={cn(
+          deviceStyles.container,
+          previewDevice !== 'desktop' && 'w-max'
+        )}
+      >
+        <div
+          className={cn(
+            deviceStyles.screen,
+            colors.bgClass,
+            '@container/page-preview'
+          )}
+        >
           <div className={deviceStyles.content}>
             <AnimatePresence>
               <main className={deviceStyles.mainClass}>{renderSections()}</main>

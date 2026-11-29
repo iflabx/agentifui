@@ -22,6 +22,10 @@ interface AboutEditorCanvasProps {
   onDeleteSection: (sectionId: string) => void;
   onDoubleClick: (componentId: string) => void;
   onEditChange: (value: string) => void;
+  onEditProperties: (
+    event: MouseEvent<HTMLButtonElement>,
+    componentId: string
+  ) => void;
   onGlobalContextMenu: (event: MouseEvent) => void;
   onSaveEdit: () => void;
   pageContent: PageContent;
@@ -38,6 +42,7 @@ export function AboutEditorCanvas({
   onDeleteSection,
   onDoubleClick,
   onEditChange,
+  onEditProperties,
   onGlobalContextMenu,
   onSaveEdit,
   pageContent,
@@ -182,6 +187,9 @@ export function AboutEditorCanvas({
                                   onDoubleClick(component.id)
                                 }
                                 onEditChange={onEditChange}
+                                onEditProperties={event =>
+                                  onEditProperties(event, component.id)
+                                }
                                 onSaveEdit={onSaveEdit}
                               />
                             </Sortable>

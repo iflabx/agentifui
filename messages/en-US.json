@@ -1617,11 +1617,13 @@
           },
           "saveActions": {
             "hasChanges": "Unsaved changes",
+            "discardChanges": "Discard Changes",
             "saving": "Saving...",
             "allSaved": "All changes saved",
             "translateAll": "Translate All Languages",
             "translateAllConfirmTitle": "Confirm Sync All Languages?",
             "translateAllConfirmMessage": "Current source language: {locale}. The system will translate and overwrite page text in other languages from this source. This only syncs text and will not change page structure. Existing manual edits in other languages will be overwritten. Sync may partially succeed; failed languages will keep their current content.",
+            "translateExternalNotice": "Page text to be translated is sent to the external translation service MyMemory.",
             "confirmTranslateAll": "Start Sync and Overwrite",
             "translatingAll": "Translating...",
             "reset": "Reset",
@@ -1654,7 +1656,15 @@
           "common": {
             "editLanguage": "Edit Language",
             "selectLanguage": "Select Language",
-            "cardNumber": "Card #{number}"
+            "cardNumber": "Card #{number}",
+            "undo": "Undo",
+            "redo": "Redo",
+            "addSection": "Add Section",
+            "textOnly": "Text only. Edit the layout in English.",
+            "sectionCount": "Sections: {count}",
+            "editProperties": "Edit Properties",
+            "enterContent": "Enter content…",
+            "inlineEditHint": "Ctrl+Enter to apply · Escape to cancel"
           },
           "home": {
             "pageTitle": "Page Title (title)",

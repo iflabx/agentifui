@@ -34,6 +34,23 @@ export const useAboutEditorStore = create<AboutEditorState>((set, get) => ({
     set({ selectedComponentId: id });
   },
 
+  setInlineEdit: inlineEdit => set({ inlineEdit }),
+
+  commitInlineEdit: () => {
+    const state = get();
+    const nextContent = getAboutEditorDraft(
+      state.pageContent,
+      state.inlineEdit
+    );
+    if (nextContent && nextContent !== state.pageContent) {
+      set(
+        createAboutEditorCommitState(state, nextContent, { inlineEdit: null })
+      );
+    } else if (state.inlineEdit) {
+      set({ inlineEdit: null });
+    }
+  },
+
   updateComponentProps: (id: string, props: Record<string, unknown>) => {
     const { pageContent } = get();
     if (!pageContent) {
@@ -166,3 +183,21 @@ export const useAboutEditorStore = create<AboutEditorState>((set, get) => ({
     set(createAboutEditorResetState());
   },
 }));
+
+export function getAboutEditorDraft(
+  pageContent: PageContent | null,
+  inlineEdit: AboutEditorState['inlineEdit']
+): PageContent | null {
+  if (!pageContent || !inlineEdit) {
+    return pageContent;
+  }
+  const component = pageContent.sections
+    .flatMap(section => section.columns.flat())
+    .find(item => item.id === inlineEdit.componentId);
+  if (!component || component.props.content === inlineEdit.content) {
+    return pageContent;
+  }
+  return updateAboutComponentProps(pageContent, inlineEdit.componentId, {
+    content: inlineEdit.content,
+  });
+}

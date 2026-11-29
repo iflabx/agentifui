@@ -5,6 +5,7 @@ import { buildRouteErrorPayload } from '../lib/route-error';
 import { requireStorageActor } from '../lib/storage/auth';
 import {
   buildPublicObjectUrl,
+  createPresignedDownloadUrl,
   deleteObject,
   headObject,
   isStoragePublicReadEnabled,
@@ -56,10 +57,15 @@ async function attachContentImageObject(
     throw new Error(validation.error);
   }
 
+  const url = buildPublicObjectUrl('content-images', filePath);
+  const publicRead = isStoragePublicReadEnabled();
   return {
     path: filePath,
-    url: buildPublicObjectUrl('content-images', filePath),
-    readMode: isStoragePublicReadEnabled() ? 'public' : 'private',
+    url,
+    previewUrl: publicRead
+      ? url
+      : createPresignedDownloadUrl('content-images', filePath),
+    readMode: publicRead ? 'public' : 'private',
   };
 }
 
@@ -197,10 +203,11 @@ export const internalStorageContentImagesRoutes: FastifyPluginAsync<
 
       try {
         const payload = await attachContentImageObject(targetUserId, filePath);
-        return reply.send({
+        return reply.header('Cache-Control', 'no-store').send({
           success: true,
           path: payload.path,
           url: payload.url,
+          previewUrl: payload.previewUrl,
           readMode: payload.readMode,
         });
       } catch (error) {

@@ -153,7 +153,8 @@ export function PropertyField({
           value={String(value || '')}
           onChange={e => handleInputChange(propertyKey, e.target.value)}
           placeholder={`Enter ${propertyKey}`}
-          className="min-h-[60px] text-sm"
+          rows={4}
+          className="resize-y text-sm"
         />
       </div>
     );
@@ -218,7 +219,13 @@ export function PropertyField({
             id={fieldId}
             type="text"
             value={String(value || '')}
-            onChange={e => handleInputChange(propertyKey, e.target.value)}
+            onChange={e =>
+              onPropsChange({
+                src: e.target.value,
+                _imagePreviewUrl: undefined,
+                _imagePath: undefined,
+              })
+            }
             placeholder="Enter image URL"
             className="h-8 flex-1 text-sm"
           />

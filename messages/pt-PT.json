@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Alterações não guardadas",
+            "discardChanges": "Descartar alterações",
             "saving": "A guardar...",
             "allSaved": "Todas as alterações foram guardadas",
             "reset": "Repor",
@@ -1625,6 +1626,7 @@
             "translateAll": "Traduzir todos os idiomas",
             "translateAllConfirmTitle": "Confirm Sync All Languages?",
             "translateAllConfirmMessage": "Current source language: {locale}. The system will translate and overwrite page text in other languages from this source. This only syncs text and will not change page structure. Existing manual edits in other languages will be overwritten. Sync may partially succeed; failed languages will keep their current content.",
+            "translateExternalNotice": "O texto da página a traduzir é enviado para o serviço de tradução externo MyMemory.",
             "confirmTranslateAll": "Start Sync and Overwrite",
             "translatingAll": "A traduzir..."
           }
@@ -1641,7 +1643,15 @@
           "common": {
             "editLanguage": "Editar Idioma",
             "selectLanguage": "Selecionar Idioma",
-            "cardNumber": "Cartão #{number}"
+            "cardNumber": "Cartão #{number}",
+            "undo": "Anular",
+            "redo": "Refazer",
+            "addSection": "Adicionar secção",
+            "textOnly": "Apenas texto. Edite o esquema em inglês.",
+            "sectionCount": "Secções: {count}",
+            "editProperties": "Editar propriedades",
+            "enterContent": "Introduza o conteúdo…",
+            "inlineEditHint": "Ctrl+Enter para aplicar · Esc para cancelar"
           },
           "home": {
             "pageTitle": "Título da Página (title)",

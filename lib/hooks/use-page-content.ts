@@ -2,7 +2,7 @@
 
 import type { PageContent } from '@lib/types/about-page-components';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { useLocale } from 'next-intl';
 
@@ -42,9 +42,15 @@ export function clearPageContentCache(
 export function usePageContent(options: UsePageContentOptions) {
   const { page, cacheTTL = 5 * 60 * 1000, requestTimeoutMs = 3000 } = options;
   const locale = useLocale();
-  const [pageContent, setPageContent] = useState<PageContent | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const cacheKey = `${locale}:${page}`;
+  const requestKey = `${cacheKey}:${attempt}`;
+  const [result, setResult] = useState<{
+    requestKey: string;
+    pageContent: PageContent | null;
+    error: string | null;
+  } | null>(null);
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -54,16 +60,10 @@ export function usePageContent(options: UsePageContentOptions) {
     }, requestTimeoutMs);
 
     const loadPageContent = async () => {
-      const cacheKey = `${locale}:${page}`;
-
       try {
         const cached = pageContentCache.get(cacheKey);
         if (cached && Date.now() - cached.timestamp < cacheTTL) {
-          if (isCurrent) {
-            setPageContent(cached.data);
-            setError(null);
-            setIsLoading(false);
-          }
+          setResult({ requestKey, pageContent: cached.data, error: null });
           return;
         }
 
@@ -80,29 +80,26 @@ export function usePageContent(options: UsePageContentOptions) {
         }
 
         const data = (await response.json()) as PageContent;
-        pageContentCache.set(cacheKey, {
-          data,
-          timestamp: Date.now(),
-        });
-
         if (isCurrent) {
-          setPageContent(data);
-          setError(null);
+          pageContentCache.set(cacheKey, {
+            data,
+            timestamp: Date.now(),
+          });
+          setResult({ requestKey, pageContent: data, error: null });
         }
       } catch (loadError) {
         if (isCurrent) {
-          setPageContent(null);
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Failed to load content page'
-          );
+          setResult({
+            requestKey,
+            pageContent: null,
+            error:
+              loadError instanceof Error
+                ? loadError.message
+                : 'Failed to load page content',
+          });
         }
       } finally {
         window.clearTimeout(timeoutId);
-        if (isCurrent) {
-          setIsLoading(false);
-        }
       }
     };
 
@@ -113,7 +110,13 @@ export function usePageContent(options: UsePageContentOptions) {
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [cacheTTL, locale, page, requestTimeoutMs]);
+  }, [cacheKey, cacheTTL, locale, page, requestKey, requestTimeoutMs]);
 
-  return { pageContent, isLoading, error };
+  const current = result?.requestKey === requestKey ? result : null;
+  return {
+    pageContent: current?.pageContent ?? null,
+    isLoading: current === null,
+    error: current?.error ?? null,
+    retry,
+  };
 }

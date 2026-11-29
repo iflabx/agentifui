@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "有未儲存的變更",
+            "discardChanges": "放棄修改",
             "saving": "正在儲存...",
             "allSaved": "所有變更已儲存",
             "reset": "重設",
@@ -1625,6 +1626,7 @@
             "translateAll": "翻譯全部語言",
             "translateAllConfirmTitle": "確認同步全部語言？",
             "translateAllConfirmMessage": "目前源語言：{locale}。系統將以目前語言文本為源，翻譯並覆蓋其他語言的頁面文本。本操作只同步文本，不會修改頁面結構。其他語言中已有的人工修改也會被覆蓋。同步可能部分成功，失敗語言會保留目前內容。",
+            "translateExternalNotice": "需要翻譯的頁面文案將傳送給外部翻譯服務 MyMemory。",
             "confirmTranslateAll": "開始同步並覆蓋",
             "translatingAll": "翻譯中..."
           }
@@ -1641,7 +1643,15 @@
           "common": {
             "editLanguage": "編輯語言",
             "selectLanguage": "選擇語言",
-            "cardNumber": "卡片 #{number}"
+            "cardNumber": "卡片 #{number}",
+            "undo": "復原",
+            "redo": "重做",
+            "addSection": "新增區塊",
+            "textOnly": "目前語言僅編輯文案；請在英語中修改版面。",
+            "sectionCount": "區塊數：{count}",
+            "editProperties": "編輯屬性",
+            "enterContent": "輸入內容…",
+            "inlineEditHint": "Ctrl+Enter 套用 · Esc 取消"
           },
           "home": {
             "pageTitle": "頁面標題 (title)",
