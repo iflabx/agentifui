@@ -218,7 +218,13 @@ export function PropertyField({
             id={fieldId}
             type="text"
             value={String(value || '')}
-            onChange={e => handleInputChange(propertyKey, e.target.value)}
+            onChange={e =>
+              onPropsChange({
+                src: e.target.value,
+                _imagePreviewUrl: undefined,
+                _imagePath: undefined,
+              })
+            }
             placeholder="Enter image URL"
             className="h-8 flex-1 text-sm"
           />

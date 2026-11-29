@@ -107,7 +107,17 @@ describe('ContentManagementPage', () => {
           response({ structureVersion: 2, translations: { 'en-US': updated } })
         );
       render(<ContentManagementPage />);
-      fireEvent.doubleClick(await screen.findByText(initial));
+      const heading = await screen.findByText(initial);
+      act(() => {
+        useAboutEditorStore.getState().updateComponentProps('image', {
+          _imagePreviewUrl: 'https://assets.example.test/short-lived-image',
+        });
+      });
+      expect(screen.getByRole('img', { name: 'Test image' })).toHaveAttribute(
+        'src',
+        'https://assets.example.test/short-lived-image'
+      );
+      fireEvent.doubleClick(heading);
       fireEvent.change(screen.getByRole('textbox'), {
         target: { value: 'Last keystroke' },
       });

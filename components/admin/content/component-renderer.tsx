@@ -332,7 +332,10 @@ const ComponentRenderer: React.FC<ComponentRendererProps> = ({
   const componentProps =
     component.type === 'cards'
       ? { ...localizedProps, previewDevice }
-      : localizedProps;
+      : component.type === 'image' &&
+          typeof component.props._imagePreviewUrl === 'string'
+        ? { ...localizedProps, src: component.props._imagePreviewUrl }
+        : localizedProps;
 
   return (
     <div className={className}>

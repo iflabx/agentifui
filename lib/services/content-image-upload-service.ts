@@ -7,6 +7,7 @@ import { PageSection } from '@lib/types/about-page-components';
 export interface ContentImageUploadResult {
   url: string;
   path: string;
+  previewUrl?: string;
 }
 
 /**
@@ -129,6 +130,7 @@ async function runCommitUpload(
     success: boolean;
     url?: string;
     path?: string;
+    previewUrl?: string;
     error?: string;
   };
 
@@ -139,6 +141,7 @@ async function runCommitUpload(
   return {
     url: payload.url,
     path: payload.path,
+    previewUrl: payload.previewUrl,
   };
 }
 

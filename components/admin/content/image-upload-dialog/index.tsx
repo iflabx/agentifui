@@ -13,7 +13,7 @@ import Image from 'next/image';
 export interface ImageUploadDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onUploadSuccess: (url: string, path: string) => void;
+  onUploadSuccess: (url: string, path: string, previewUrl?: string) => void;
   userId: string;
 }
 
@@ -126,7 +126,7 @@ export function ImageUploadDialog({
 
     try {
       const result = await uploadImage(selectedFile, userId);
-      onUploadSuccess(result.url, result.path);
+      onUploadSuccess(result.url, result.path, result.previewUrl);
 
       // Wait 1.2 seconds to show success state before closing
       setTimeout(() => {

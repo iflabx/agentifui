@@ -34,6 +34,7 @@ import { ContentManagementHeader } from '@/admin/content/page-header';
 import {
   createPageContentFromAboutTranslation,
   createPageContentFromHomeTranslation,
+  withoutImagePreviews,
 } from '@/admin/content/page-helpers';
 import { ContentSaveActions } from '@/admin/content/page-save-actions';
 
@@ -234,11 +235,12 @@ export default function ContentManagementPage() {
 
   const handleSave = async () => {
     const latest = useAboutEditorStore.getState();
-    const content = getAboutEditorDraft(latest.pageContent, latest.inlineEdit);
-    if (!saved || !content) {
+    const draft = getAboutEditorDraft(latest.pageContent, latest.inlineEdit);
+    if (!saved || !draft) {
       return;
     }
     await runWrite('save', async () => {
+      const content = withoutImagePreviews(draft);
       const version = saved.structureVersion;
       const result =
         activeTab === 'home'
@@ -275,7 +277,7 @@ export default function ContentManagementPage() {
           {
             section: activeTab === 'about' ? 'pages.about' : 'pages.home',
             sourceLocale: currentLocale,
-            sourceData: { ...translation, ...baseline },
+            sourceData: { ...translation, ...withoutImagePreviews(baseline) },
             basedOnStructureVersion: saved.structureVersion,
             mode: 'overwrite',
           }

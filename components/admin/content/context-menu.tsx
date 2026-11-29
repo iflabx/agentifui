@@ -24,7 +24,9 @@ function getEditablePropertyEntries(
   isStructureLocked: boolean
 ): Array<[string, unknown]> {
   if (!isStructureLocked) {
-    return Object.entries(component.props);
+    return Object.entries(component.props).filter(
+      ([key]) => !key.startsWith('_')
+    );
   }
 
   switch (component.type) {
@@ -236,9 +238,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         <ImageUploadDialog
           isOpen={isUploadDialogOpen}
           onClose={() => setIsUploadDialogOpen(false)}
-          onUploadSuccess={(url, path) => {
+          onUploadSuccess={(url, path, previewUrl) => {
             if (active.current) {
-              onPropsChange({ src: url, _imagePath: path });
+              onPropsChange({
+                src: url,
+                _imagePath: path,
+                _imagePreviewUrl: previewUrl,
+              });
             }
           }}
           userId={userId}
