@@ -2281,7 +2281,7 @@
         },
         "stats": {
           "unique24h": "Eindeutige Fehler (24 Std.)",
-          "occurrences24h": "Gesamtzahl der Vorkommen von Fehlern der letzten 24 Std.",
+          "lifetimeOccurrencesForRecentErrors": "Gesamtzahl der Vorkommen von Fehlern der letzten 24 Std.",
           "critical": "Kritisch",
           "latest": "Zuletzt aufgetreten"
         },
