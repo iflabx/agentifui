@@ -3,6 +3,7 @@
 import { highlightMessageText } from '@components/chat/message-text-highlight';
 import { ChatMessage } from '@components/chat/session/chat-message';
 import { ChatSessionView } from '@components/chat/session/chat-session-view';
+import { latestReadingFragment } from '@components/chat/session/use-reading-position';
 import { agentConversationPath } from '@components/langchain/routing';
 import {
   type HistoryMessageMatch,
@@ -120,7 +121,15 @@ function HistoryMessage({
             {t('back')}
           </Link>
           {conversationHref && (
-            <Link className="underline" href={conversationHref}>
+            <Link
+              className="underline"
+              href={
+                focusInConversation
+                  ? conversationHref + latestReadingFragment
+                  : conversationHref
+              }
+              scroll={!focusInConversation}
+            >
               {t(focusInConversation ? 'returnToLatest' : 'openConversation')}
             </Link>
           )}

@@ -298,11 +298,11 @@ export async function executeAgentRun(input: {
           executionStatus = 'success';
           break;
         case 'RUN_ERROR':
-          executionStatus = ['RUN_INCOMPLETE', 'AGENT_STREAM_FAILED'].includes(
-            event.code
-          )
-            ? 'unknown'
-            : 'error';
+          executionStatus =
+            !accepted ||
+            ['RUN_INCOMPLETE', 'AGENT_STREAM_FAILED'].includes(event.code)
+              ? 'unknown'
+              : 'error';
           errorCode = event.code;
           break;
       }

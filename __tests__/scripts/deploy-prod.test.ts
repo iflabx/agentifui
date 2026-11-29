@@ -29,6 +29,18 @@ function run(environment: Record<string, string> = {}) {
   });
 }
 
+function startPreviousRelease(previous: string) {
+  const result = spawnSync(
+    path.join(bin, 'pm2'),
+    ['start', path.join(previous, 'ecosystem.prod.config.js')],
+    {
+      env: { ...process.env, TEST_ROOT: target, TEST_CALLS: calls },
+    }
+  );
+  expect(result.status).toBe(0);
+  fs.writeFileSync(calls, '');
+}
+
 beforeEach(() => {
   temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'agentifui-deploy-test-'));
   target = path.join(temporary, 'release');
@@ -379,6 +391,7 @@ test('migration failure leaves existing PM2 applications untouched', () => {
 test('a failed switch restores the prepared previous directory without rebuilding it', () => {
   const previous = path.join(temporary, 'previous');
   fs.cpSync(target, previous, { recursive: true });
+  startPreviousRelease(previous);
   const result = run({
     TEST_API_FAIL: '1',
     AGENTIF_DEPLOY_ROLLBACK: '1',
@@ -394,6 +407,7 @@ test('a failed switch restores the prepared previous directory without rebuildin
 test('failed recovery never saves a failed process list', () => {
   const previous = path.join(temporary, 'previous');
   fs.cpSync(target, previous, { recursive: true });
+  startPreviousRelease(previous);
   const result = run({
     TEST_START_FAIL: '1',
     AGENTIF_DEPLOY_ROLLBACK: '1',
@@ -402,6 +416,23 @@ test('failed recovery never saves a failed process list', () => {
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('recovery failed');
   expect(fs.readFileSync(calls, 'utf8')).not.toContain('pm2 save');
+});
+
+test('rejects a rollback directory other than the live release before building', () => {
+  const previous = path.join(temporary, 'previous');
+  const other = path.join(temporary, 'other');
+  fs.cpSync(target, previous, { recursive: true });
+  fs.cpSync(target, other, { recursive: true });
+  startPreviousRelease(previous);
+  const result = run({
+    AGENTIF_DEPLOY_ROLLBACK: '1',
+    AGENTIF_DEPLOY_PREVIOUS_DIR: other,
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('rollback directory must match');
+  expect(fs.readFileSync(calls, 'utf8')).not.toMatch(
+    /pnpm|pm2 (delete|start|save)/
+  );
 });
 
 test('successful switch records artifacts and waits for manual business acceptance', () => {

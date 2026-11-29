@@ -195,8 +195,8 @@ async function writeJsonAtomic(
 ): Promise<void> {
   const tempPath = `${filePath}.tmp`;
 
+  await acquireLock(filePath);
   try {
-    await acquireLock(filePath);
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await fs.writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
     await fs.rename(tempPath, filePath);
@@ -784,7 +784,6 @@ export async function savePageStructure(params: {
     nextStructureVersion
   );
 
-  await writeStructureFile(params.page, structureFile);
   const localeLayer = createLocaleLayerFromMergedContent({
     page: params.page,
     locale: sourceLocale,
@@ -792,7 +791,23 @@ export async function savePageStructure(params: {
     structureFile,
     basedOnStructureVersion: nextStructureVersion,
   });
-  await writeLocaleFile(params.page, sourceLocale, localeLayer);
+  await writeStructureFile(params.page, structureFile);
+  try {
+    await writeLocaleFile(params.page, sourceLocale, localeLayer);
+  } catch (error) {
+    const writtenStructure = await readStructureFile(params.page);
+    if (JSON.stringify(writtenStructure) === JSON.stringify(structureFile)) {
+      try {
+        await writeStructureFile(params.page, currentStructureFile);
+      } catch (restoreError) {
+        throw new AggregateError(
+          [error, restoreError],
+          'Could not save the source locale or restore the page structure'
+        );
+      }
+    }
+    throw error;
+  }
 
   return {
     sourceLocale,

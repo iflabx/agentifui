@@ -81,6 +81,7 @@ function View({
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, '', '/');
 });
 
 it('remembers a reading row across remount without fetching if it is loaded', () => {
@@ -102,6 +103,19 @@ it('remembers a reading row across remount without fetching if it is loaded', ()
   expect(load).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Latest'));
   expect(localStorage.getItem(scope)).toBeNull();
+});
+
+it('consumes the latest link without restoring or fetching an old window', async () => {
+  localStorage.setItem(scope, JSON.stringify({ id: first, offset: 0 }));
+  localStorage.setItem(otherScope, JSON.stringify({ id: next, offset: 0 }));
+  window.history.replaceState(null, '', '/chat/example#latest');
+  const load = jest.fn();
+  render(<View load={load} />);
+  await waitFor(() => expect(screen.getByTestId('area').scrollTop).toBe(900));
+  expect(localStorage.getItem(scope)).toBeNull();
+  expect(localStorage.getItem(otherScope)).not.toBeNull();
+  expect(window.location.hash).toBe('');
+  expect(load).not.toHaveBeenCalled();
 });
 
 it('uses one old window and continues into newer history', async () => {

@@ -1,6 +1,11 @@
 import type { DifyUploadScope } from './dify-upload-archive';
 import { queryRowsWithPgSystemContext } from './pg-context';
 
+export const difyVisibleMessageReferenceSql = `
+  COALESCE(m.metadata ->> 'edit_hidden', 'false') <> 'true'
+  AND COALESCE(m.metadata ->> 'edit_pending', 'false') <> 'true'
+`;
+
 export async function registerDifyUpload(
   scope: DifyUploadScope,
   boundOnce = false,
@@ -74,6 +79,7 @@ async function checkDifyUploadAccess(
       JOIN service_instances si ON si.id=$2::uuid AND c.app_id IN(si.id::text,si.instance_id)
       WHERE c.user_id=$1::uuid AND m.user_id=$1::uuid AND m.role='user' AND c.status='active'
         AND $5::uuid IS NULL AND ($4::uuid IS NULL OR c.id=$4::uuid)
+        AND (${difyVisibleMessageReferenceSql})
         AND $3 IN(SELECT dify_upload_file_ids(m.metadata)))
     OR EXISTS (SELECT 1 FROM app_executions e WHERE e.user_id=$1::uuid AND e.service_instance_id=$2::uuid
       AND e.status<>'deleted' AND ($4::uuid IS NULL OR e.conversation_id=$4::uuid) AND ($5::uuid IS NULL OR e.id=$5::uuid)

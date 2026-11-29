@@ -2281,7 +2281,7 @@
         },
         "stats": {
           "unique24h": "24 小時唯一錯誤",
-          "occurrences24h": "24 小時出現次數",
+          "occurrences24h": "近 24 小時活躍錯誤的累計次數",
           "critical": "嚴重錯誤",
           "latest": "最近出現時間"
         },

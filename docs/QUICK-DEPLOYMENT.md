@@ -345,7 +345,7 @@ AGENTIF_DEPLOY_PREVIOUS_DIR=/path/to/previous-release \
 pnpm run deploy
 ```
 
-The previous directory must retain its real PM2 configuration, `.env.prod`, installed dependencies and builds. Recovery starts it without rebuilding, verifies it and saves the restored PM2 state. The deployment still returns failure. It does not reverse SQL, merge content or change system services; handle those using the release's recorded recovery procedure.
+The previous directory must be where both production PM2 applications are currently running. It must retain its real PM2 configuration, `.env.prod`, installed dependencies and builds. Leave recovery disabled for a first install. Recovery starts the previous release without rebuilding, verifies it and saves the restored PM2 state. The deployment still returns failure. It does not reverse SQL, merge content or change system services; handle those using the release's recorded recovery procedure.
 
 ### Preserve editable content
 

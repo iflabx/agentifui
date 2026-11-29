@@ -27,6 +27,8 @@ it.each([canReadDifyUpload, hasDifyUploadReference])(
     expect(sql).toContain('e.conversation_id IS NULL');
     expect(sql).toContain('e.conversation_id=$4::uuid');
     expect(sql).toContain('NOT bound_once');
+    expect(sql).toContain("m.metadata ->> 'edit_hidden'");
+    expect(sql).toContain("m.metadata ->> 'edit_pending'");
     expect(params).toEqual([
       'actor',
       'app',

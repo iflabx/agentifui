@@ -5,6 +5,7 @@ import { AgentPolicyError } from '../../lib/agent-backends';
 import { agentUploadBodyLimit } from '../../lib/agent-input';
 import {
   canReadDifyUpload,
+  difyVisibleMessageReferenceSql,
   hasDifyUploadReference,
   registerDifyUpload,
 } from '../../lib/dify-upload-access';
@@ -305,6 +306,7 @@ export async function handleOwnedDifyFilePreview(
      WHERE c.user_id = $1::uuid AND m.user_id = $1::uuid AND m.role = 'user' AND c.status='active'
        AND c.app_id::text = ANY($2::text[])
        AND $5::uuid IS NULL AND ($4::uuid IS NULL OR c.id=$4::uuid)
+       AND (${difyVisibleMessageReferenceSql})
        AND m.metadata @> $3::jsonb
      LIMIT 1`,
     [
