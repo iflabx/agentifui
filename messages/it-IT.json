@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Modifiche non salvate",
+            "discardChanges": "Scarta modifiche",
             "saving": "Salvataggio...",
             "allSaved": "Tutte le modifiche salvate",
             "translateAll": "Traduci tutte le lingue",

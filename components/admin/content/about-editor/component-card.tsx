@@ -89,7 +89,8 @@ export function AboutEditorComponentCard({
               }
               event.stopPropagation();
             }}
-            className="resize-vertical min-h-[60px] w-full rounded border p-2 text-sm focus:ring-2 focus:ring-stone-500 focus:outline-none"
+            rows={4}
+            className="w-full resize-y rounded border p-2 text-sm focus:ring-2 focus:ring-stone-500 focus:outline-none"
             placeholder={t('enterContent')}
             autoFocus
             onBlur={event => {

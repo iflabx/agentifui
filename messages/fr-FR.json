@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Modifications non enregistrées",
+            "discardChanges": "Abandonner les modifications",
             "saving": "Enregistrement...",
             "allSaved": "Toutes les modifications enregistrées",
             "reset": "Réinitialiser",

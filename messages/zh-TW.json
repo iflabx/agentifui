@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "有未儲存的變更",
+            "discardChanges": "放棄修改",
             "saving": "正在儲存...",
             "allSaved": "所有變更已儲存",
             "reset": "重設",

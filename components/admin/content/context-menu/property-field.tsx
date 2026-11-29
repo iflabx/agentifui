@@ -153,7 +153,8 @@ export function PropertyField({
           value={String(value || '')}
           onChange={e => handleInputChange(propertyKey, e.target.value)}
           placeholder={`Enter ${propertyKey}`}
-          className="min-h-[60px] text-sm"
+          rows={4}
+          className="resize-y text-sm"
         />
       </div>
     );

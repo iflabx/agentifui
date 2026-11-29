@@ -75,33 +75,26 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (!modalRef.current) {
-      return;
-    }
-
+  useLayoutEffect(() => {
     const modal = modalRef.current;
-    const rect = modal.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    if (!modal) return;
 
-    let nextX = x;
-    let nextY = y;
-
-    if (x + rect.width > viewportWidth) {
-      nextX = viewportWidth - rect.width - 20;
-    }
-    if (y + rect.height > viewportHeight) {
-      nextY = viewportHeight - rect.height - 20;
-    }
-    if (nextX < 20) {
-      nextX = 20;
-    }
-    if (nextY < 20) {
-      nextY = 20;
-    }
-
-    setPosition({ x: nextX, y: nextY });
+    const margin = 16;
+    const adjustPosition = () => {
+      const { width, height } = modal.getBoundingClientRect();
+      setPosition({
+        x: Math.max(margin, Math.min(x, window.innerWidth - width - margin)),
+        y: Math.max(margin, Math.min(y, window.innerHeight - height - margin)),
+      });
+    };
+    adjustPosition();
+    const observer = new ResizeObserver(adjustPosition);
+    observer.observe(modal);
+    window.addEventListener('resize', adjustPosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', adjustPosition);
+    };
   }, [x, y]);
 
   useEffect(() => {
@@ -161,7 +154,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         role="dialog"
         aria-labelledby="content-component-properties-title"
         className={cn(
-          'fixed z-50 max-h-96 w-80 overflow-y-auto',
+          'fixed z-50 max-h-[min(80dvh,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto',
           'rounded-lg border shadow-lg',
           'border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800'
         )}

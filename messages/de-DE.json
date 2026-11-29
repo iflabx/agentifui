@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Ungespeicherte Änderungen",
+            "discardChanges": "Änderungen verwerfen",
             "saving": "Speichern...",
             "allSaved": "Alle Änderungen gespeichert",
             "reset": "Zurücksetzen",

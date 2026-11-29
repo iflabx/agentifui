@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Unsaved changes",
+            "discardChanges": "Discard Changes",
             "saving": "Saving...",
             "allSaved": "All changes saved",
             "translateAll": "Translate All Languages",

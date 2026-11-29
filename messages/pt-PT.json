@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "Alterações não guardadas",
+            "discardChanges": "Descartar alterações",
             "saving": "A guardar...",
             "allSaved": "Todas as alterações foram guardadas",
             "reset": "Repor",

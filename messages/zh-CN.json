@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "有未保存的更改",
+            "discardChanges": "放弃修改",
             "saving": "正在保存...",
             "allSaved": "所有更改已保存",
             "translateAll": "翻译全部语言",

@@ -1617,6 +1617,7 @@
           },
           "saveActions": {
             "hasChanges": "未保存の変更",
+            "discardChanges": "変更を破棄",
             "saving": "保存中...",
             "allSaved": "すべての変更が保存されました",
             "reset": "リセット",
