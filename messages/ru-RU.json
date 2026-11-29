@@ -1622,6 +1622,7 @@
             "translateAll": "Перевести все языки",
             "translateAllConfirmTitle": "Confirm Sync All Languages?",
             "translateAllConfirmMessage": "Current source language: {locale}. The system will translate and overwrite page text in other languages from this source. This only syncs text and will not change page structure. Existing manual edits in other languages will be overwritten. Sync may partially succeed; failed languages will keep their current content.",
+            "translateExternalNotice": "Текст страницы для перевода отправляется во внешний сервис перевода MyMemory.",
             "confirmTranslateAll": "Start Sync and Overwrite",
             "translatingAll": "Перевод...",
             "reset": "Сбросить",
@@ -1641,7 +1642,15 @@
           "common": {
             "editLanguage": "Редактировать язык",
             "selectLanguage": "Выберите язык",
-            "cardNumber": "Карточка #{number}"
+            "cardNumber": "Карточка #{number}",
+            "undo": "Отменить",
+            "redo": "Повторить",
+            "addSection": "Добавить раздел",
+            "textOnly": "Только текст. Макет редактируется на английском.",
+            "sectionCount": "Разделов: {count}",
+            "editProperties": "Изменить свойства",
+            "enterContent": "Введите содержимое…",
+            "inlineEditHint": "Ctrl+Enter — применить · Esc — отменить"
           },
           "home": {
             "pageTitle": "Заголовок страницы (title)",

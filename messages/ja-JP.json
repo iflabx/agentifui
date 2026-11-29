@@ -1625,6 +1625,7 @@
             "translateAll": "すべての言語を翻訳",
             "translateAllConfirmTitle": "Confirm Sync All Languages?",
             "translateAllConfirmMessage": "Current source language: {locale}. The system will translate and overwrite page text in other languages from this source. This only syncs text and will not change page structure. Existing manual edits in other languages will be overwritten. Sync may partially succeed; failed languages will keep their current content.",
+            "translateExternalNotice": "翻訳対象のページテキストは外部翻訳サービス MyMemory に送信されます。",
             "confirmTranslateAll": "Start Sync and Overwrite",
             "translatingAll": "翻訳中..."
           }
@@ -1641,7 +1642,15 @@
           "common": {
             "editLanguage": "編集言語",
             "selectLanguage": "言語を選択",
-            "cardNumber": "カード #{number}"
+            "cardNumber": "カード #{number}",
+            "undo": "元に戻す",
+            "redo": "やり直す",
+            "addSection": "セクションを追加",
+            "textOnly": "テキストのみ編集できます。レイアウトは英語で編集してください。",
+            "sectionCount": "セクション数：{count}",
+            "editProperties": "プロパティを編集",
+            "enterContent": "内容を入力…",
+            "inlineEditHint": "Ctrl+Enter で適用 · Esc でキャンセル"
           },
           "home": {
             "pageTitle": "ページタイトル (title)",

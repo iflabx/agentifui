@@ -6,10 +6,15 @@ import { useTranslations } from 'next-intl';
 
 interface ContentTabsProps {
   activeTab: 'about' | 'home';
+  disabled?: boolean;
   onTabChange: (tab: 'about' | 'home') => void;
 }
 
-export function ContentTabs({ activeTab, onTabChange }: ContentTabsProps) {
+export function ContentTabs({
+  activeTab,
+  disabled,
+  onTabChange,
+}: ContentTabsProps) {
   const t = useTranslations('pages.admin.content.tabs');
 
   const tabs = [
@@ -27,6 +32,9 @@ export function ContentTabs({ activeTab, onTabChange }: ContentTabsProps) {
       {tabs.map(tab => (
         <button
           key={tab.id}
+          type="button"
+          aria-pressed={activeTab === tab.id}
+          disabled={disabled}
           onClick={() => onTabChange(tab.id as 'about' | 'home')}
           className={cn(
             'rounded-md px-4 py-1.5 text-sm font-medium transition-colors',

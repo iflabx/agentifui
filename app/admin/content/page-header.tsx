@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 type ContentManagementHeaderProps = {
   activeTab: 'about' | 'home';
   showPreview: boolean;
+  tabsDisabled: boolean;
   onShowPreview: () => void;
   onTabChange: (tab: 'about' | 'home') => void;
 };
@@ -14,6 +15,7 @@ type ContentManagementHeaderProps = {
 export function ContentManagementHeader({
   activeTab,
   showPreview,
+  tabsDisabled,
   onShowPreview,
   onTabChange,
 }: ContentManagementHeaderProps) {
@@ -55,7 +57,11 @@ export function ContentManagementHeader({
                 <span className="hidden sm:inline">{t('showPreview')}</span>
               </button>
             )}
-            <ContentTabs activeTab={activeTab} onTabChange={onTabChange} />
+            <ContentTabs
+              activeTab={activeTab}
+              disabled={tabsDisabled}
+              onTabChange={onTabChange}
+            />
           </div>
         </div>
       </div>

@@ -1,6 +1,8 @@
 'use client';
 
+import { AdminButton } from '@components/admin/admin-button';
 import { Button } from '@components/ui/button';
+import { PageContentLoadError } from '@components/ui/page-content-load-error';
 import { PageLoader } from '@components/ui/page-loader';
 import { usePageContent } from '@lib/hooks/use-page-content';
 
@@ -10,10 +12,16 @@ import { HomeDynamic } from './home-dynamic';
 
 export function Home() {
   const router = useRouter();
-  const { pageContent, isLoading } = usePageContent({ page: 'home' });
+  const { pageContent, isLoading, error, retry } = usePageContent({
+    page: 'home',
+  });
 
   if (isLoading) {
     return <PageLoader />;
+  }
+
+  if (error) {
+    return <PageContentLoadError onRetry={retry} />;
   }
 
   if (pageContent && pageContent.sections.length > 0) {
@@ -27,16 +35,12 @@ export function Home() {
           Home Page Not Configured
         </h1>
         <p className="mb-6 text-stone-600 dark:text-stone-400">
-          The home page content is not configured. Please configure it in the
-          admin panel.
+          The home page content is not configured.
         </p>
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
-          <Button
-            onClick={() => router.push('/admin/content?tab=home')}
-            className="bg-stone-800 text-gray-100 hover:bg-stone-700 dark:bg-stone-600 dark:hover:bg-stone-500"
-          >
-            Configure Home Page
-          </Button>
+          <div className="flex justify-center">
+            <AdminButton />
+          </div>
           <Button
             variant="outline"
             onClick={() => router.push('/about')}

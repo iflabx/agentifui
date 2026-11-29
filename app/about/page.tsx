@@ -3,6 +3,7 @@
 import { DynamicAboutRenderer } from '@components/about/dynamic-about-renderer';
 import { AdminButton } from '@components/admin/admin-button';
 import { LanguageSwitcher } from '@components/ui/language-switcher';
+import { PageContentLoadError } from '@components/ui/page-content-load-error';
 import { PageLoader } from '@components/ui/page-loader';
 import { getCurrentUser } from '@lib/auth/better-auth/http-client';
 import { usePageContent } from '@lib/hooks/use-page-content';
@@ -14,7 +15,9 @@ import { useRouter } from 'next/navigation';
 
 export default function AboutPage() {
   const router = useRouter();
-  const { pageContent, isLoading } = usePageContent({ page: 'about' });
+  const { pageContent, isLoading, error, retry } = usePageContent({
+    page: 'about',
+  });
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -65,14 +68,16 @@ export default function AboutPage() {
       </div>
 
       <main className="mx-auto max-w-5xl">
-        {translationData ? (
+        {error ? (
+          <PageContentLoadError onRetry={retry} />
+        ) : translationData?.sections?.length ? (
           <DynamicAboutRenderer
             translationData={translationData}
             onButtonClick={handleExploreClick}
           />
         ) : (
           <div className="flex min-h-[50vh] items-center justify-center text-sm text-stone-500 dark:text-stone-400">
-            About page content is unavailable.
+            About page content is not configured.
           </div>
         )}
       </main>

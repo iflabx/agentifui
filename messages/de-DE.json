@@ -1625,6 +1625,7 @@
             "translateAll": "Alle Sprachen übersetzen",
             "translateAllConfirmTitle": "Confirm Sync All Languages?",
             "translateAllConfirmMessage": "Current source language: {locale}. The system will translate and overwrite page text in other languages from this source. This only syncs text and will not change page structure. Existing manual edits in other languages will be overwritten. Sync may partially succeed; failed languages will keep their current content.",
+            "translateExternalNotice": "Der zu übersetzende Seitentext wird an den externen Übersetzungsdienst MyMemory gesendet.",
             "confirmTranslateAll": "Start Sync and Overwrite",
             "translatingAll": "Wird übersetzt..."
           }
@@ -1641,7 +1642,15 @@
           "common": {
             "editLanguage": "Sprache bearbeiten",
             "selectLanguage": "Sprache auswählen",
-            "cardNumber": "Karte #{number}"
+            "cardNumber": "Karte #{number}",
+            "undo": "Rückgängig",
+            "redo": "Wiederholen",
+            "addSection": "Abschnitt hinzufügen",
+            "textOnly": "Nur Text. Das Layout wird auf Englisch bearbeitet.",
+            "sectionCount": "Abschnitte: {count}",
+            "editProperties": "Eigenschaften bearbeiten",
+            "enterContent": "Inhalt eingeben…",
+            "inlineEditHint": "Strg+Enter zum Übernehmen · Esc zum Abbrechen"
           },
           "home": {
             "pageTitle": "Seitentitel (title)",

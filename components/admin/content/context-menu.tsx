@@ -7,7 +7,7 @@ import type { ComponentInstance } from '@lib/types/about-page-components';
 import { cn } from '@lib/utils';
 import { Trash2, X } from 'lucide-react';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface ContextMenuProps {
   x: number;
@@ -56,9 +56,22 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onClose,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const active = useRef(false);
   const [position, setPosition] = useState({ x, y });
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    active.current = true;
+    const trigger = document.activeElement;
+    modalRef.current?.focus();
+    return () => {
+      active.current = false;
+      if (trigger instanceof HTMLElement) {
+        trigger.focus();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!modalRef.current) {
@@ -142,6 +155,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
       <div
         ref={modalRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-labelledby="content-component-properties-title"
         className={cn(
           'fixed z-50 max-h-96 w-80 overflow-y-auto',
           'rounded-lg border shadow-lg',
@@ -154,7 +170,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       >
         <div className="border-b border-stone-200 p-3 dark:border-stone-700">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-stone-900 capitalize dark:text-stone-100">
+            <h3
+              id="content-component-properties-title"
+              className="text-sm font-medium text-stone-900 capitalize dark:text-stone-100"
+            >
               {component.type} Properties
             </h3>
             <div className="flex items-center gap-2">
@@ -218,11 +237,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           isOpen={isUploadDialogOpen}
           onClose={() => setIsUploadDialogOpen(false)}
           onUploadSuccess={(url, path) => {
-            onPropsChange({
-              ...component.props,
-              src: url,
-              _imagePath: path,
-            });
+            if (active.current) {
+              onPropsChange({ src: url, _imagePath: path });
+            }
           }}
           userId={userId}
         />

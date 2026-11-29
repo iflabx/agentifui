@@ -105,16 +105,15 @@ const Paragraph: React.FC<ParagraphProps> = ({ content, textAlign }) => {
  */
 const Cards: React.FC<
   CardsProps & { previewDevice?: 'desktop' | 'tablet' | 'mobile' }
-> = ({ items, layout, previewDevice = 'desktop' }) => {
+> = ({ items, layout, previewDevice }) => {
   // Determine grid layout based on layout prop and preview device
   const getGridClass = () => {
     if (layout !== 'grid') return 'grid-cols-1';
 
     // For mobile preview, always use single column
-    if (previewDevice === 'mobile') return 'grid-cols-1';
-
-    // For desktop and tablet, use responsive two-column layout
-    return 'md:grid-cols-2';
+    return previewDevice
+      ? '@min-[48rem]/page-preview:grid-cols-2'
+      : 'md:grid-cols-2';
   };
 
   const gridClass = getGridClass();
@@ -300,7 +299,7 @@ const ComponentRenderer: React.FC<ComponentRendererProps> = ({
   component,
   className,
   sectionCommonProps,
-  previewDevice = 'desktop',
+  previewDevice,
 }) => {
   const Component = componentMap[component.type];
   const locale = useLocale();

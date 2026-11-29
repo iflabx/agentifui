@@ -15,6 +15,9 @@ export interface AboutEditorState {
   isDirty: boolean;
   isLoading: boolean;
   currentLanguage: string;
+  inlineEdit: { componentId: string; content: string } | null;
+  setInlineEdit: (edit: AboutEditorState['inlineEdit']) => void;
+  commitInlineEdit: () => void;
   setPageContent: (content: PageContent) => void;
   setSelectedComponent: (id: string | null) => void;
   updateComponentProps: (id: string, props: Record<string, unknown>) => void;
@@ -46,6 +49,7 @@ export type AboutEditorCoreState = Pick<
   | 'isDirty'
   | 'isLoading'
   | 'currentLanguage'
+  | 'inlineEdit'
 >;
 
 export interface AboutComponentLocation {
