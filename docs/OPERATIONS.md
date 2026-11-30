@@ -145,8 +145,10 @@ snapshot exists, the run-query/save recovery path can persist that snapshot with
 calling the model again. If it does not, an upstream success alone is insufficient
 to invent a missing message or mark it saved.
 
-Unknown dispatch or resume outcomes must be checked, not blindly retried. Preserve
-the relevant identifiers and private diagnostic evidence, and involve a maintainer
+Unknown dispatch or resume outcomes must be checked, not blindly retried. A
+LangChain stream error before acceptance has been confirmed does not by itself
+establish that the request was rejected. Preserve the relevant identifiers and
+private diagnostic evidence, and involve a maintainer
 when existing reconciliation cannot resolve it. There is no general admin
 "force complete/release" console. Do not delete task rows, reduce usage counters,
 clear Redis or mark an unknown task failed merely to remove an alert. Pending
@@ -189,8 +191,9 @@ using the [operations template](templates/operations-governance.md).
 
 ### Governance Schema Upgrade
 
-For versions containing the governance changes, apply these pending migrations
-in order, using the migration owner before starting the new application:
+These two migrations introduce the management audit and trusted Dify upload
+registry; they are not the complete upgrade sequence. Apply them through the
+[deployment sequence](#deployment-sequence) if they are pending for the target:
 
 1. `20261119100000_add_admin_audit_events.sql` creates the append-only runtime
    audit table and indexes. Successful covered management changes require its

@@ -162,12 +162,21 @@ access to another user's upload.
 
 Current-actor application/reference checks precede encrypted archive/cache
 reads; registration and final access checks precede serving content. Deleting a
-reference removes that reference's authority; a different valid reference can
-still authorize the same file. Explicit deleted conversation/execution context
-cannot borrow another resource's access. Bytes are not physically erased.
+reference or hiding an old Dify message after a successful edit removes that
+reference's authority; a different eligible reference can still authorize the
+same file. Pending replacement messages cannot authorize a history file.
+Explicit deleted conversation/execution context cannot borrow another resource's
+access. Bytes are not physically erased.
 Already issued upstream signed links, downloaded copies and restored backups
 remain outside this immediate access-control guarantee. Generic storage-signed
 uploads and upstream data lifecycles retain their separate documented boundaries.
+
+Home and About managed images referenced by published content are intentionally
+public through a same-origin application route, even with a private bucket.
+Draft signed previews are temporary and are not published content. Removing a
+published image reference is not physical deletion; previously downloaded
+copies and cached responses remain outside that access boundary. See
+[content management](ADMIN-GUIDE.md#edit-structure-copy-and-images).
 
 Use the [application](templates/application-governance.md) and
 [operations](templates/operations-governance.md) templates to declare actual

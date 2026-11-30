@@ -9,40 +9,19 @@ nav_order: 2
 
 ## Scope
 
-This document summarizes the current PostgreSQL schema used by AgentifUI as of November 15, 2026, including multi-backend conversation runs, generation governance and native human input.
+This document summarizes the PostgreSQL schema used by this source revision,
+including multi-backend runs, generation governance, native human input,
+managed attachments, and operational audit records.
 
 The source of truth is the SQL migration set under `database/migrations/`. This document intentionally describes the current schema shape and operating model rather than copying every column from every table.
 
 ## Current Migration Set
 
-The repository currently bootstraps and evolves the schema with these public SQL migrations:
-
-- `20260214010100_add_missing_rpc_functions.sql`
-- `20260214020100_create_local_pg_baseline_schema.sql`
-- `20260214061000_add_external_identity_profile_tables.sql`
-- `20260214133000_enforce_single_idp_binding.sql`
-- `20260214153000_create_better_auth_tables.sql`
-- `20260214161000_add_local_login_policy_controls.sql`
-- `20260214192000_add_better_auth_phone_fields.sql`
-- `20260214201000_add_fallback_password_profile_metadata.sql`
-- `20260215030000_m4_rpc_rls_guc_hardening.sql`
-- `20260215050000_m4_table_rls_phase2.sql`
-- `20260215070000_m4_table_rls_phase3.sql`
-- `20260215080000_m4_rls_strict_mode_switch.sql`
-- `20260215170000_m6_realtime_outbox_cdc.sql`
-- `20260216012000_create_migration_sync_checkpoints.sql`
-- `20260216023000_preserve_explicit_updated_at_in_trigger.sql`
-- `20260217153000_add_error_events_table.sql`
-- `20261110113000_create_better_auth_sso_providers.sql`
-- `20261113150000_add_backend_conversation_runs.sql`
-- `20261114160000_add_agent_submission_governance.sql`
-- `20261114170000_protect_pending_agent_credentials_and_quota.sql`
-- `20261114180000_allow_trusted_dify_conversations.sql`
-- `20261115090000_add_agent_human_input.sql`
-- `20261115100000_add_agent_resume_dispatch_fence.sql`
-
-This is a schema inventory, not an instruction to replay initialization SQL on
-an existing database. Apply only reviewed pending migrations during upgrades;
+The ordered SQL files in `database/migrations/` at the target revision are the
+authoritative inventory. Fresh installs use the full set. For an upgrade,
+compare the installed and target revisions, reconcile the difference with the
+deployment's applied migration record, and apply only reviewed pending files in
+order. Do not replay initialization SQL on an existing database;
 see [deployment](QUICK-DEPLOYMENT.md#6-deploy) or
 [Docker upgrades](DOCKER.md#5-upgrade-and-rollback).
 
@@ -214,6 +193,11 @@ with the same backend binding. Neither table stores file bytes or replaces the
 existing native Dify upload registry. Dify uses protected application storage
 for these uploads; LangChain bytes remain upstream.
 
+The separate `dify_upload_access` registry records trusted owner/application
+bindings for native Dify uploads. Later metadata records received name, size
+and media type for validation; it does not copy the file or replace the shared
+Agent input tables. See [Dify input previews](CONFIGURATION.md#dify-input-attachment-previews).
+
 Legacy Dify conversations retain their compatible browser-managed persistence;
 the negotiated Dify and LangChain paths use the server writer. Read/refresh/history
 does not dispatch a generation or a human decision. See
@@ -229,12 +213,15 @@ backups, not public diagnostic exports.
 - `realtime_outbox_events`
 - `migration_sync_checkpoints`
 - `error_events`
+- `admin_audit_events`
 
 Purpose:
 
 - `realtime_outbox_events` captures DB changes for the realtime pipeline
 - `migration_sync_checkpoints` supports migration/incremental-sync workflows
 - `error_events` persists normalized error envelopes and aggregation metadata
+- `admin_audit_events` stores restricted, append-only audit records for covered
+  management changes. See [management audit](ADMIN-GUIDE.md#restricted-management-audit).
 
 Important details:
 

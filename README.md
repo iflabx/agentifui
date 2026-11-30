@@ -125,8 +125,9 @@ Build the shared package after installation or shared-source changes, before
 development, type checks, or tests that import it through the workspace package.
 The shared AG-UI chat, negotiated product API and compatibility boundaries are
 documented in [AG-UI Integration](docs/AGUI-INTEGRATION.md). LangChain uses the
-shared chat; Dify chatbot applications can opt into its text-only mode. Other
-Dify modes and existing conversations retain their compatible paths.
+shared chat; compatible Dify chatbot applications can opt in and expose
+supported text fields and attachments according to their effective capabilities.
+Other Dify modes and existing unbound conversations retain their existing paths.
 
 ## Repository Layout
 
