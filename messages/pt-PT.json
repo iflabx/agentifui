@@ -2281,7 +2281,7 @@
         },
         "stats": {
           "unique24h": "Erros únicos (24 h)",
-          "occurrences24h": "Ocorrências (24 h)",
+          "lifetimeOccurrencesForRecentErrors": "Ocorrências acumuladas de erros vistos nas últimas 24 h",
           "critical": "Críticos",
           "latest": "Última ocorrência"
         },

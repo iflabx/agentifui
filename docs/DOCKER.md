@@ -291,7 +291,12 @@ connectivity and restoration have been validated.
 
 3. Set a new immutable `AGENTIF_IMAGE` and verified `SOURCE_COMMIT` in a new private
    config copy. Retain the project name so existing named volumes are reused.
-4. Export operational content privately if UI translations were customized:
+4. Before exporting custom content or running content preparation, pause
+   administrator writes to pages and translations and let in-flight saves
+   finish. Keep editing paused through the application switch and content
+   verification. Ordinary chat can continue.
+
+   Export operational content privately if UI translations were customized:
 
    ```bash
    set -o pipefail
@@ -327,10 +332,12 @@ connectivity and restoration have been validated.
    `docker compose --env-file .env.prod run --rm content content-upgrade`.
    It validates and snapshots existing content, preserves existing values and
    adds missing translation keys. Page schema conflicts stop deployment rather
-   than overwriting operator data. Rebuild if translations changed after export.
+   than overwriting operator data. Verify the pre-upgrade snapshot. If content
+   changed after export, refresh the export and rebuild before switching.
 6. `docker compose --env-file .env.prod up -d --wait --no-build web api` recreates
    only the applications. Confirm login/logout, two-turn chat, refresh/history,
    file upload/download/delete and required external auth/email integrations.
+   Verify published content and translations before resuming edits.
 
 For compatible schema/content rollback, restore the prior config and image tag
 and recreate Web/API only, using the prior Compose file and same project name.

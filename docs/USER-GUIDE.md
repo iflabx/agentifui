@@ -200,6 +200,10 @@ Use the actions actually present on a message:
   Historical attachments are not copied to the
   edited request, and the inline editor currently sends text only. To send new files,
   cancel editing and use the normal composer if the application supports uploads.
+  On the native Dify chat path, after an edit succeeds, an attachment referenced
+  only by replaced messages can no longer be opened through that conversation.
+  A file still referenced by a visible message remains accessible under the
+  usual permissions. This does not delete the stored file.
   Existing application parameters remain in effect. Single-task applications, workflow
   records, attachment-only messages and non-user messages do not offer this operation.
   Running tasks, unresolved saves and pending human input retain their normal limits.
@@ -249,11 +253,17 @@ Not every path displays all of these states.
 Open **History** at `/chat/history` or select a conversation from the sidebar.
 The search box filters conversation titles and last-message previews, and also
 lists matching saved message text and highlights the match. Select a result to
-jump to the message and its nearby context in the original conversation.
-Choose **Back to latest** to resume the chat. This searches messages saved by AgentifUI, not upstream-only
-history, workflow execution records, or attachment contents and names.
+open a read-only view of the hit and nearby messages. Choose **Back to latest**
+to reopen the regular conversation view at the newest messages. Search covers
+messages saved by AgentifUI, not upstream-only history, workflow execution
+records, or attachment contents and names.
 You can rename conversations and use the history selection controls to delete
 one or multiple entries after confirmation.
+
+When you reopen a long conversation normally, AgentifUI can restore the reading
+position saved in this browser for your account and conversation. It is not
+synced across devices. A search hit takes you to the selected message instead;
+**Back to latest** clears the saved position without changing any messages.
 
 Sign in with the same account to see its saved history. Logging out does not
 delete saved conversations. After logging in again, reopen the history rather

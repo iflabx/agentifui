@@ -169,6 +169,12 @@ locally; a missing native chat original cannot be recovered by this relay.
 File bytes are not converted to text. HTML, SVG and XML responses keep
 forced-download, sandbox and `nosniff` protections.
 
+For native chat history, only visible messages can authorize attached files.
+If a successful text edit replaces the only saved reference in a conversation,
+an old preview or download through that conversation becomes unavailable. A
+different visible reference can still authorize the file. Editing does not
+delete the uploaded object or erase upstream history.
+
 The shared AG-UI chatbot uses a separate registered-input path, described in
 [AG-UI Integration](AGUI-INTEGRATION.md#dify-chatbot-scope). It stores a protected
 copy of new input uploads for authorized preview. For supported assistant files

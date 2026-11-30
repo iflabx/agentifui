@@ -2281,7 +2281,7 @@
         },
         "stats": {
           "unique24h": "24小时唯一错误",
-          "occurrences24h": "24小时出现次数",
+          "lifetimeOccurrencesForRecentErrors": "近 24 小时活跃错误的累计次数",
           "critical": "严重错误",
           "latest": "最近出现时间"
         },

@@ -743,6 +743,22 @@ it('does not interpret text end or premature EOF as execution success', async ()
   expect(streamTurn).toHaveBeenCalledTimes(1);
 });
 
+it('keeps an unconfirmed dispatch unknown in both execution and governance', async () => {
+  stream([
+    {
+      type: 'RUN_ERROR',
+      code: 'AGENT_RUN_FAILED',
+      message: 'The agent run failed.',
+    },
+  ]);
+  await run({}, 'root-task');
+  expect(saveRunResult).toHaveBeenCalledWith(
+    initial.id,
+    expect.objectContaining({ executionStatus: 'unknown' })
+  );
+  expect(confirmSubmission).toHaveBeenCalledWith('root-task', 'unknown');
+});
+
 it('keeps partial content when the upstream reports an explicit terminal error', async () => {
   stream([
     ...textEvents,

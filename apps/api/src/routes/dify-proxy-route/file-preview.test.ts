@@ -20,6 +20,7 @@ jest.mock('../../lib/dify-upload-archive', () => ({
   saveDifyUpload: jest.fn(),
 }));
 jest.mock('../../lib/dify-upload-access', () => ({
+  ...jest.requireActual('../../lib/dify-upload-access'),
   canReadDifyUpload: jest.fn().mockResolvedValue(true),
   hasDifyUploadReference: jest.fn().mockResolvedValue(false),
   registerDifyUpload: jest.fn().mockResolvedValue(undefined),
@@ -452,7 +453,9 @@ describe('owned Dify file previews', () => {
     expect(queryRowsWithPgUserContext).toHaveBeenCalledWith(
       'user-1',
       'user',
-      expect.stringContaining('c.user_id = $1::uuid'),
+      expect.stringMatching(
+        /m\.metadata ->> 'edit_hidden'[\s\S]+m\.metadata ->> 'edit_pending'/
+      ),
       [
         'user-1',
         ['external-app', 'canonical-app', 'external-app'],

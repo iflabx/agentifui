@@ -102,7 +102,7 @@ export default function AdminErrorsPage() {
     if (!summary) {
       return [
         { label: t('stats.unique24h'), value: '-' },
-        { label: t('stats.occurrences24h'), value: '-' },
+        { label: t('stats.lifetimeOccurrencesForRecentErrors'), value: '-' },
         { label: t('stats.critical'), value: '-' },
         { label: t('stats.latest'), value: '-' },
       ];
@@ -111,7 +111,7 @@ export default function AdminErrorsPage() {
     return [
       { label: t('stats.unique24h'), value: String(summary.totalUnique) },
       {
-        label: t('stats.occurrences24h'),
+        label: t('stats.lifetimeOccurrencesForRecentErrors'),
         value: String(summary.totalOccurrences),
       },
       { label: t('stats.critical'), value: String(summary.criticalCount) },

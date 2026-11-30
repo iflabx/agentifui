@@ -2281,7 +2281,7 @@
         },
         "stats": {
           "unique24h": "ユニークエラー（24時間）",
-          "occurrences24h": "発生回数（24時間）",
+          "lifetimeOccurrencesForRecentErrors": "過去24時間に発生したエラーの累計回数",
           "critical": "クリティカル",
           "latest": "最終発生時刻"
         },

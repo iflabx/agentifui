@@ -24,6 +24,8 @@ type ReadingState<Data> = {
   retry?: ReadingPageRequest;
 };
 
+export const latestReadingFragment = '#latest';
+
 export function readingPositionScope(
   actorId: string | null | undefined,
   conversationId: string | null | undefined,
@@ -100,7 +102,10 @@ export function useReadingPosition<Data>({
   useLayoutEffect(() => {
     if (frame.current !== undefined) cancelAnimationFrame(frame.current);
     userScrolled.current = false;
-    const target = scope ? storedPosition(scope) : undefined;
+    const target =
+      scope && window.location.hash !== latestReadingFragment
+        ? storedPosition(scope)
+        : undefined;
     setState({ scope, target });
     setReading(Boolean(target));
     if (!scope) return;
@@ -173,7 +178,14 @@ export function useReadingPosition<Data>({
   };
 
   const restore = useEffectEvent(() => {
-    if (!ready || !current?.target || !area.current) return;
+    if (!ready || !scope || !area.current) return;
+    if (window.location.hash === latestReadingFragment) {
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, '', pathname + search);
+      returnToLatest();
+      return;
+    }
+    if (!current?.target) return;
     const { id, offset } = current.target;
     const container = area.current;
     const row = readingRows(container).find(
@@ -203,7 +215,7 @@ export function useReadingPosition<Data>({
   });
   useLayoutEffect(() => {
     restore();
-  }, [ready, current?.target, current?.page]);
+  }, [scope, ready, current?.target, current?.page]);
 
   const takeControl = () => {
     userScrolled.current = true;

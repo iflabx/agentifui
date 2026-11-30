@@ -428,13 +428,14 @@ bucket has public-read rules. Keep the bucket private nevertheless. Back up this
 prefix together with `API_ENCRYPTION_KEY`; replacing the key does not migrate
 these objects. Do not expose storage credentials to browsers.
 
-Older Chatflow attachments can obtain a fresh URL from Dify conversation history
-after the application verifies ownership. The browser must still be able to reach
-Dify's signed file origin, and that origin must allow the application's CORS
-requests. Older Workflow inputs whose signed
-URLs have expired and which have no retained original cannot be recovered through
-the Dify run-detail API; the user must upload the original again. A still-valid
-legacy URL remains usable. This change does not retroactively archive old files.
+For eligible native chat attachments, the API verifies the current reference,
+refreshes the signature through Dify conversation history, and streams the
+original from the configured Dify server. The browser uses the AgentifUI origin:
+it does not need access to Dify or CORS permission from its file origin for this
+relay. Arbitrary external links are not relayed. Older Workflow inputs without a
+retained original may become unavailable after their upstream URL expires; upload
+the original again if needed. See [Dify file behavior](DIFY-INTEGRATION.md#files-and-limits)
+for the separate AG-UI input path and retention limits.
 
 Deleting a conversation or execution does not automatically purge uploaded
 originals (nor the upstream Dify uploads). Account for the extra original copies

@@ -5,6 +5,33 @@ All notable changes to AgentifUI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Shared chat and execution views for supported Dify and LangChain applications, with explicitly negotiated AG-UI, optional LangChain human confirmation, and report or CSV delivery on compatible assistants.
+- Saved-message search with in-context highlighting and browser-local reading-position recovery for long conversations.
+- Administrative audit records, session revocation, and read-only task investigation.
+- Public documentation covering self-hosting, administration, users, Agent integrations, and contribution.
+
+### Changed
+
+- Use common chat layouts for supported applications while keeping their own input limits, execution semantics, and persistence paths.
+- Keep edited page drafts when saving fails, make discarding changes explicit, and serve published managed Home/About images without making the storage bucket public.
+- Check native Dify input settings before submission and use same-origin attachment previews with access tied to eligible history references.
+
+### Fixed
+
+- Align history access checks for deleted conversations and applications a user can no longer access.
+- Return to the newest messages from a search hit without restoring the previous reading position.
+- Keep unconfirmed LangChain execution outcomes unknown and label error counts by their actual aggregation period.
+- Check the PM2 rollback directory against the live release; document when to pause content edits during a Docker upgrade.
+
+### Upgrade notes
+
+- Review the full migration difference from the installed tag to the target revision; this unreleased set includes additive migrations for backend runs, governance, tasks and attachments. Apply only reviewed pending migrations. See [operations](docs/OPERATIONS.md#5-upgrades-and-capacity-changes).
+- Keep app configuration, runtime content, databases, object storage and encryption keys outside disposable release directories. Do not initialize an existing deployment as a fresh install.
+
 ## [0.3.3] - 2026-11-13
 
 ### Fixed

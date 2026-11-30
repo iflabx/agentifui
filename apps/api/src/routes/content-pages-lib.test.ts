@@ -179,6 +179,29 @@ describe('content page persistence helpers', () => {
     });
   });
 
+  it('restores the previous structure when writing its source locale fails', async () => {
+    const oldStructure = await readStructureFile('about');
+    const oldLocale = await readLocaleFile('about', 'en-US');
+    const content = await getMergedPageContent('about', 'en-US');
+    const blockedPath = path.join(
+      tempRoot,
+      'content/pages/about/locales/en-US.json.tmp'
+    );
+    await mkdir(blockedPath);
+    const params = {
+      page: 'about' as const,
+      expectedStructureVersion: 3,
+      mergedPageContent: content,
+    };
+    await expect(savePageStructure(params)).rejects.toBeDefined();
+    expect(await readStructureFile('about')).toEqual(oldStructure);
+    expect(await readLocaleFile('about', 'en-US')).toEqual(oldLocale);
+    await rm(blockedPath, { recursive: true });
+    await expect(savePageStructure(params)).resolves.toMatchObject({
+      structureVersion: 4,
+    });
+  });
+
   it('saves only the requested locale when structure version matches', async () => {
     const result = await savePageLocale({
       page: 'about',

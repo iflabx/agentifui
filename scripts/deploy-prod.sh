@@ -41,6 +41,10 @@ node "${STATE_SCRIPT}" config "${ROOT_DIR}" "${PM2_CONFIG}"
 pm2 ping >/dev/null
 pm2 jlist > "${WORK_DIR}/processes.json"
 node "${STATE_SCRIPT}" inactive "${ROOT_DIR}" "${WORK_DIR}/processes.json"
+if [[ "${ROLLBACK}" == 1 ]]; then
+  node "${STATE_SCRIPT}" running "${PREVIOUS_DIR}" "${WORK_DIR}/processes.json" ||
+    fail 'rollback directory must match both currently running applications'
+fi
 node "${STATE_SCRIPT}" source "${ROOT_DIR}" > "${WORK_DIR}/source.json"
 mkdir -p pm2-logs
 

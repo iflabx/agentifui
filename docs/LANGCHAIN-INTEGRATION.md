@@ -237,8 +237,10 @@ attachment list. Unscoped legacy threads are not reused for this profile.
 
 AgentifUI keeps file metadata and authorized message references; the LangChain
 service keeps the bytes. Users preview or download through the AgentifUI origin.
-Upstream retention still applies, so an expired file may no longer be readable
-even when the message remains in history.
+A native file ID must always identify the same immutable contents. Assign a new
+ID for a replacement rather than overwriting the original under its existing ID.
+Upstream retention still applies, so an expired or revoked file can be
+unavailable even when the message remains in history.
 
 ## Optional Frozen Result Profile
 

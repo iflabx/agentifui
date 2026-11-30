@@ -9,6 +9,8 @@ AgentifUI is an enterprise-oriented Agent UI for existing Dify applications and 
 - `apps/api/` runs the Fastify sidecar for business APIs and proxy-heavy routes.
 - PostgreSQL, Redis, and MinIO provide durable data, cache/realtime plumbing, and object storage.
 
+**Documentation:** Visit [docs.agentifui.com](https://docs.agentifui.com/) for self-hosting, configuration, user and administrator guides, and Agent integration.
+
 ## Key Capabilities
 
 - Multi-app UI for chat, agent, chatbot, chatflow, workflow, and text generation flows
@@ -25,9 +27,6 @@ AgentifUI is an enterprise-oriented Agent UI for existing Dify applications and 
 Start with the [documentation index](docs/README.md) for installation, operation,
 administration and end-user guides. Use docs from the tag/commit you install;
 `main` can describe functionality newer than the latest released version.
-The documentation website is configured at [docs.agentifui.com](https://docs.agentifui.com)
-and publishes from `main` through GitHub Pages; repository Markdown remains
-available independently of website availability.
 For working on the source, read the [developer guide](docs/DEVELOPMENT.md) and
 [contribution workflow](CONTRIBUTING.md).
 
@@ -125,8 +124,9 @@ Build the shared package after installation or shared-source changes, before
 development, type checks, or tests that import it through the workspace package.
 The shared AG-UI chat, negotiated product API and compatibility boundaries are
 documented in [AG-UI Integration](docs/AGUI-INTEGRATION.md). LangChain uses the
-shared chat; Dify chatbot applications can opt into its text-only mode. Other
-Dify modes and existing conversations retain their compatible paths.
+shared chat; compatible Dify chatbot applications can opt in and expose
+supported text fields and attachments according to their effective capabilities.
+Other Dify modes and existing unbound conversations retain their existing paths.
 
 ## Repository Layout
 

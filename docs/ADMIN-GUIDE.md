@@ -428,6 +428,17 @@ copy afterwards. Partial failures do not mean every target language was updated.
    important content; selecting a different source language can overwrite the
    translations of other languages, including English text.
 
+**Discard changes** returns the editor to the last loaded or saved content; it
+does not undo a completed save. If a save fails, the editor keeps your draft.
+Retry after resolving the error; preserve the draft separately before reloading
+to resolve a version conflict. A page-load error can be retried from the editor.
+
+Uploaded images can be previewed in the draft before publishing. For a private
+bucket the draft uses a temporary signed preview. Once a managed image is
+referenced by the published Home or About page, AgentifUI serves it through
+the same website origin without making the entire bucket public. Removing the
+reference from the page removes that publication path, not the stored object.
+
 The current automatic translator uses the external MyMemory translation API,
 not the configured Dify/LangChain application; review data handling before sending
 private copy. Brand terms/placeholders have special
@@ -457,11 +468,13 @@ content lives outside the source checkout and must survive upgrades.
 
 ### Error And Realtime Views
 
-Open `/admin/errors` for the last-24-hour summary and recent error list. The
-current page requests 50 recent records and shows severity, error/source metadata,
-occurrences and timestamps as available; use **Refresh** after investigating a
-reproduction. It is an operational error view, not a searchable audit archive,
-an alert-resolution system or a complete view of upstream execution.
+Open `/admin/errors` for errors last seen in the past 24 hours and a recent
+error list. The occurrence card sums the lifetime counts of those error
+fingerprints; it is not a count of events that happened within the last 24
+hours. The page requests 50 recent records and shows severity, error/source
+metadata, counts and timestamps as available. This is an operational error view,
+not a searchable audit archive, alert-resolution system or complete view of
+upstream execution.
 
 The diagnostic page `/admin/realtime` shows current subscription/broker statistics
 and publication failures with a refresh control. It can help distinguish a
