@@ -3022,6 +3022,8 @@
     "stopped": "已停止",
     "runAgain": "再次使用這些輸入",
     "viewResult": "查看完整結果",
+    "notDispatched": "工作流程尚未啟動。可以重用這些輸入，再手動提交。",
+    "dispatching": "正在提交工作流程，伺服器尚未確認啟動。",
     "recoverTask": "標記中斷並準備再次執行"
   }
 }

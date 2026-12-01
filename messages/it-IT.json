@@ -3022,6 +3022,8 @@
     "stopped": "Interrotta",
     "runAgain": "Riutilizza questi input",
     "viewResult": "Visualizza risultato completo",
+    "notDispatched": "Il flusso di lavoro non è stato avviato. Puoi riutilizzare questi dati e inviarli di nuovo manualmente.",
+    "dispatching": "Invio del flusso di lavoro. Il server non ha ancora confermato l’avvio.",
     "recoverTask": "Segna interrotta e prepara un’altra esecuzione"
   }
 }

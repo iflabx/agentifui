@@ -593,6 +593,48 @@ it('retains explicit interrupted task recovery and restores inputs only after th
   expect(mockExecute).not.toHaveBeenCalled();
 });
 
+it('reopens an undispatched Workflow without rerunning and prepares its inputs only on request', async () => {
+  jest.mocked(getConversationExecutions).mockResolvedValue({
+    success: true,
+    data: {
+      executions: [
+        {
+          ...execution('1'),
+          status: 'running',
+          outputs: null,
+          workflow_dispatch: 'not_dispatched',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    },
+  });
+  render(
+    <TaskChat
+      instanceId="task-app"
+      conversationId="conversation"
+      taskType="workflow"
+    />
+  );
+  await screen.findByText('notDispatched');
+  expect(screen.queryByText('unknown')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'recoverTask' })
+  ).not.toBeInTheDocument();
+  expect(mockExecute).not.toHaveBeenCalled();
+  expect(updateExecutionStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'ariaLabel' }));
+  fireEvent.click(screen.getByText('runAgain'));
+  await waitFor(() => expect(mockRestore).toHaveBeenCalledWith({ topic: '1' }));
+  expect(updateExecutionStatus).toHaveBeenCalledWith(
+    '1',
+    'stopped',
+    'TASK_NOT_DISPATCHED',
+    expect.any(String)
+  );
+  expect(mockExecute).not.toHaveBeenCalled();
+});
+
 it('keeps the result viewer available for every field of a complex result', async () => {
   const outputs = {
     result1: 'first answer',

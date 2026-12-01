@@ -314,9 +314,14 @@ describe('conversation cursor history', () => {
       },
     });
     expect(query.mock.calls[1][0]).toContain(
-      'ORDER BY created_at DESC, id DESC LIMIT $3'
+      'ORDER BY created_at DESC, id DESC LIMIT $4'
     );
-    expect(query.mock.calls[1][1]).toEqual([conversation, actor, 21]);
+    expect(query.mock.calls[1][1]).toEqual([
+      conversation,
+      actor,
+      process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID ?? '',
+      21,
+    ]);
   });
 
   it('uses immutable microsecond timestamp and UUID boundaries, even if a cursor row was deleted', async () => {
@@ -337,12 +342,13 @@ describe('conversation cursor history', () => {
       'conversation_id = $2::uuid AND user_id = $3::uuid'
     );
     expect(query.mock.calls[2][0]).toContain(
-      '(created_at, id) < ($4::timestamptz, $5::uuid)'
+      '(created_at, id) < ($5::timestamptz, $6::uuid)'
     );
     expect(query.mock.calls[2][0]).not.toContain('updated_at <');
     expect(query.mock.calls[2][1]).toEqual([
       conversation,
       actor,
+      process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID ?? '',
       101,
       execution.created_at,
       execution.id,

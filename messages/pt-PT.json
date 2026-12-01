@@ -3022,6 +3022,8 @@
     "stopped": "Parada",
     "runAgain": "Reutilizar estas entradas",
     "viewResult": "Ver resultado completo",
+    "notDispatched": "O fluxo de trabalho não foi iniciado. Pode reutilizar estes dados e enviá-los novamente de forma manual.",
+    "dispatching": "A enviar o fluxo de trabalho. O servidor ainda não confirmou o início.",
     "recoverTask": "Marcar interrompida e preparar outra execução"
   }
 }

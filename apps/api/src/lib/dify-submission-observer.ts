@@ -17,7 +17,8 @@ export function observeDifyResponse(
   upstream: Response,
   taskId: string,
   path: string,
-  onIdentity?: (event: Record<string, unknown>) => Promise<void>
+  onIdentity?: (event: Record<string, unknown>) => Promise<void>,
+  onEvent?: (event: Record<string, unknown>) => Promise<void>
 ): Response {
   if (!upstream.body) return upstream;
   const reader = upstream.body.getReader();
@@ -68,6 +69,7 @@ export function observeDifyResponse(
       await confirmSubmission(taskId, 'accepted');
       accepted = true;
     }
+    await onEvent?.(event);
     const finished =
       event.event === 'workflow_finished' ||
       event.event === 'error' ||

@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 
+import { confirmSubmission } from '../../apps/api/src/lib/agent-submissions';
 import {
   canReadDifyUpload,
   hasDifyUploadReference,
@@ -11,6 +12,10 @@ import {
   getPgPool,
   queryRowsWithPgUserContext,
 } from '../../apps/api/src/lib/pg-context';
+import {
+  claimWorkflowRecovery,
+  workflowRecovery,
+} from '../../apps/api/src/routes/dify-proxy-route/workflow-recovery';
 import { handleAppExecutionAction } from '../../apps/api/src/routes/internal-data-route/app-execution-actions';
 import { handleConversationAction } from '../../apps/api/src/routes/internal-data-route/conversation-actions';
 import { handleMessageAction } from '../../apps/api/src/routes/internal-data-route/message-actions';
@@ -555,6 +560,56 @@ describe('UC-02 migrated isolated database task history', () => {
     ).toBe(0);
   });
 
+  it('lets only the Workflow worker finalize a reserved run and preserves history access rules', async () => {
+    const submissionId = randomUUID();
+    const rootTaskId = randomUUID();
+    const task = data<Reservation>(await reserve({ submissionId }));
+    await database.query(
+      `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+        request_hash,target_fingerprint,backend_type,state)
+       VALUES($1,$2,$3,$4,$5,$5,'dify','submitting')`,
+      [rootTaskId, actor, apps[0], submissionId, 'a'.repeat(64)]
+    );
+    try {
+      const claimed = await claimWorkflowRecovery(rootTaskId);
+      expect(claimed).toEqual({ id: task.execution.id, user_id: actor });
+      expect((await complete(task.execution.id))?.statusCode).toBe(409);
+      const worker = workflowRecovery(claimed!);
+      await worker.event({
+        event: 'workflow_started',
+        workflow_run_id: 'workflow-native',
+        task_id: 'stop-native',
+      });
+      await worker.event({
+        event: 'workflow_finished',
+        workflow_run_id: 'workflow-native',
+        data: {
+          status: 'succeeded',
+          outputs: { report: 'Saved by the server' },
+        },
+      });
+      await worker.ended();
+      expect(data<Page>(await history(task.conversationId)).executions).toEqual(
+        [
+          expect.objectContaining({
+            id: task.execution.id,
+            submission_id: submissionId,
+            status: 'completed',
+            external_execution_id: 'workflow-native',
+            task_id: 'stop-native',
+            outputs: { report: 'Saved by the server' },
+          }),
+        ]
+      );
+      expect(
+        (await history(task.conversationId, {}, outsider))?.statusCode
+      ).toBe(404);
+      expect((await complete(task.execution.id))?.statusCode).toBe(409);
+    } finally {
+      await confirmSubmission(rootTaskId, 'finished');
+    }
+  });
+
   it('preserves explicit interrupted/unknown task markers against late old writes, but allows a fresh submission and deletion', async () => {
     const task = data<Reservation>(await reserve());
     expect(
@@ -603,6 +658,96 @@ describe('UC-02 migrated isolated database task history', () => {
         )
       )
     ).toBe(true);
+  });
+
+  it('distinguishes a Workflow reserved before disconnect from one submitted to the server', async () => {
+    const previousPilot = process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID;
+    process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID = apps[0];
+    const rootTaskId = randomUUID();
+    const lateTaskId = randomUUID();
+    try {
+      const submissionId = randomUUID();
+      const task = data<Reservation>(await reserve({ submissionId }));
+      expect(task.execution).toMatchObject({
+        status: 'pending',
+        workflow_dispatch: 'not_dispatched',
+      });
+      await database.query(
+        "UPDATE app_executions SET status='running' WHERE id=$1",
+        [task.execution.id]
+      );
+      const find = async () =>
+        data<Page>(await history(task.conversationId)).executions[0];
+      const prepare = (userId: string) =>
+        handleAppExecutionAction(
+          'appExecutions.updateStatus',
+          {
+            executionId: task.execution.id,
+            status: 'stopped',
+            errorMessage: 'TASK_NOT_DISPATCHED',
+          },
+          userId
+        );
+      expect(await find()).toMatchObject({
+        workflow_dispatch: 'not_dispatched',
+      });
+      expect((await prepare(outsider))?.statusCode).toBe(409);
+      await database.query(
+        `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+          request_hash,target_fingerprint,backend_type,state)
+         VALUES($1,$2,$3,$4,$5,$5,'dify','submitting')`,
+        [rootTaskId, actor, apps[0], submissionId, 'a'.repeat(64)]
+      );
+      expect(await find()).toMatchObject({ workflow_dispatch: 'submitting' });
+      expect((await prepare(actor))?.statusCode).toBe(409);
+      expect(await claimWorkflowRecovery(rootTaskId)).toMatchObject({
+        id: task.execution.id,
+      });
+      expect(await find()).toMatchObject({
+        status: 'running',
+        workflow_dispatch: null,
+        metadata: { workflow_recovery: true },
+      });
+
+      const abandoned = data<Reservation>(await reserve());
+      const response = await handleAppExecutionAction(
+        'appExecutions.updateStatus',
+        {
+          executionId: abandoned.execution.id,
+          status: 'stopped',
+          errorMessage: 'TASK_NOT_DISPATCHED',
+        },
+        actor
+      );
+      expect(data<boolean>(response)).toBe(true);
+      expect((await complete(abandoned.execution.id))?.statusCode).toBe(409);
+      expect(
+        data<Page>(await history(abandoned.conversationId)).executions[0]
+      ).toMatchObject({
+        status: 'stopped',
+        error_message: 'TASK_NOT_DISPATCHED',
+        workflow_dispatch: null,
+      });
+      await database.query(
+        `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+          request_hash,target_fingerprint,backend_type,state)
+         VALUES($1,$2,$3,$4,$5,$5,'dify','submitting')`,
+        [
+          lateTaskId,
+          actor,
+          apps[0],
+          abandoned.execution.submission_id,
+          'a'.repeat(64),
+        ]
+      );
+      expect(await claimWorkflowRecovery(lateTaskId)).toBeUndefined();
+    } finally {
+      await confirmSubmission(rootTaskId, 'finished');
+      await confirmSubmission(lateTaskId, 'finished');
+      if (previousPilot === undefined)
+        delete process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID;
+      else process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID = previousPilot;
+    }
   });
 
   it.each(['permission', 'provider', 'actor'])(

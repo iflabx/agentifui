@@ -133,6 +133,7 @@ export type DifyWorkflowSseEvent =
 export interface DifyWorkflowStreamResponse {
   progressStream: AsyncGenerator<DifyWorkflowSseEvent, void, undefined>;
   getWorkflowRunId: () => string | null;
+  serverManaged?: boolean;
   getTaskId: () => string | null;
   completionPromise: Promise<DifyWorkflowFinishedData>;
 }

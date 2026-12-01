@@ -3022,6 +3022,8 @@
     "stopped": "Arrêtée",
     "runAgain": "Réutiliser ces entrées",
     "viewResult": "Voir le résultat complet",
+    "notDispatched": "Le workflow n’a pas démarré. Vous pouvez réutiliser ces données et les renvoyer manuellement.",
+    "dispatching": "Envoi du workflow. Le serveur n’a pas encore confirmé le démarrage.",
     "recoverTask": "Marquer interrompue et préparer une autre exécution"
   }
 }

@@ -5,6 +5,7 @@ import { toUserFacingAgentError } from '@lib/services/agent-error/user-facing-er
 import {
   type TaskExecutionReservation,
   createExecution,
+  getExecutionById,
   getExecutionsByServiceInstance,
   updateExecutionStatus,
 } from '@lib/services/client/app-executions-api';
@@ -13,6 +14,7 @@ import type {
   DifyWorkflowRequestPayload,
   DifyWorkflowStreamResponse,
 } from '@lib/services/dify/types';
+import { streamDifyWorkflow } from '@lib/services/dify/workflow-service';
 import { useChatInputStore } from '@lib/stores/chat-input-store';
 import { useAutoAddFavoriteApp } from '@lib/stores/favorite-apps-store';
 import { useWorkflowExecutionStore } from '@lib/stores/workflow-execution-store';
@@ -114,6 +116,30 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
             )
           : !controller.signal.aborted);
       let generationDispatched = false;
+      const readManagedResult = async (confirmed: boolean) => {
+        if (!currentExecutionId) return undefined;
+        const saved = await getExecutionById(currentExecutionId);
+        if (!isCurrent()) return false;
+        if (!saved.success || !saved.data) {
+          if (!confirmed) return undefined;
+          getActions().setError('TASK_OUTCOME_UNKNOWN');
+          getActions().stopExecution();
+          getActions().unlockForm();
+          return false;
+        }
+        if (
+          !confirmed &&
+          saved.data.metadata?.workflow_recovery !== true &&
+          !saved.data.workflow_dispatch
+        )
+          return undefined;
+        getActions().updateCurrentExecution(saved.data);
+        getActions().addExecutionToHistory(saved.data);
+        getActions().stopExecution();
+        getActions().unlockForm();
+        conversationEvents.emit();
+        return saved.data.status === 'completed';
+      };
 
       try {
         getActions().startExecution(nextFormData);
@@ -184,14 +210,16 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
         );
         getActions().setCurrentExecution(dbExecution);
 
-        const updateRunningResult = await updateExecutionStatus(
-          dbExecution.id,
-          'running'
-        );
-        if (!isCurrent()) return false;
-        if (!updateRunningResult.success || !updateRunningResult.data)
-          throw new Error('Task is deleted or no longer available');
-        getActions().updateCurrentExecution({ status: 'running' });
+        if (dbExecution.workflow_dispatch !== 'not_dispatched') {
+          const updateRunningResult = await updateExecutionStatus(
+            dbExecution.id,
+            'running'
+          );
+          if (!isCurrent()) return false;
+          if (!updateRunningResult.success || !updateRunningResult.data)
+            throw new Error('Task is deleted or no longer available');
+          getActions().updateCurrentExecution({ status: 'running' });
+        }
 
         const difyPayload: DifyWorkflowRequestPayload = {
           inputs: normalizedInputs,
@@ -204,17 +232,26 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
           JSON.stringify(difyPayload, null, 2)
         );
 
-        const { streamDifyWorkflow } =
-          await import('@lib/services/dify/workflow-service');
-
         if (!isCurrent()) return false;
         generationDispatched = true;
         streamResponse = await streamDifyWorkflow(
           difyPayload,
           instanceId,
           undefined,
-          reservation ? { submissionId: reservation.submissionId } : undefined
+          reservation
+            ? {
+                submissionId: reservation.submissionId,
+                workflowRecovery: true,
+                signal: controller.signal,
+              }
+            : undefined
         );
+        if (streamResponse.serverManaged && isCurrent())
+          getActions().updateCurrentExecution({
+            status: 'running',
+            workflow_dispatch: null,
+            metadata: { ...dbExecution.metadata, workflow_recovery: true },
+          });
 
         console.log(
           '[Workflow Execution] Dify streaming response started successfully'
@@ -247,6 +284,11 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
 
         const finalResult = await streamResponse.completionPromise;
         if (!isCurrent()) return false;
+        if (streamResponse.serverManaged) {
+          const completed = await readManagedResult(true);
+          if (completed) addToFavorites(instanceId);
+          return completed ?? false;
+        }
 
         console.log(
           '[Workflow Execution] Workflow execution completed, final result:',
@@ -300,6 +342,12 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
         return true;
       } catch (caughtError) {
         if (!isCurrent()) return false;
+        if (reservation && generationDispatched) {
+          const restored = await readManagedResult(
+            streamResponse?.serverManaged === true
+          );
+          if (restored !== undefined || !isCurrent()) return restored ?? false;
+        }
         if (
           reservation &&
           generationDispatched &&
@@ -427,7 +475,10 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
       if (!canMutate()) return;
       getActions().stopExecution();
 
-      if (state.currentExecution?.id) {
+      if (
+        state.currentExecution?.id &&
+        state.currentExecution.metadata?.workflow_recovery !== true
+      ) {
         try {
           const completedAt = new Date().toISOString();
           await updateExecutionStatus(

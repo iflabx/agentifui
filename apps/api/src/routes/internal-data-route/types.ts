@@ -64,6 +64,7 @@ export interface AppExecutionRow {
   service_instance_id: string;
   conversation_id?: string | null;
   submission_id?: string | null;
+  workflow_dispatch?: 'not_dispatched' | 'submitting' | 'unknown' | null;
   execution_type: string;
   external_execution_id: string | null;
   task_id: string | null;

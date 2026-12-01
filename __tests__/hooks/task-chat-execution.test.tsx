@@ -11,6 +11,7 @@ import { deserialize, serialize } from 'node:v8';
 const mockCreateExecution = jest.fn();
 const mockUpdateExecutionStatus = jest.fn();
 const mockGetHistory = jest.fn();
+const mockGetExecution = jest.fn();
 const mockStreamWorkflow = jest.fn();
 const mockStreamCompletion = jest.fn();
 const mockSaveWorkflow = jest.fn();
@@ -65,6 +66,7 @@ jest.mock('@lib/services/client/app-executions-api', () => ({
     mockUpdateExecutionStatus(...args),
   getExecutionsByServiceInstance: (...args: unknown[]) =>
     mockGetHistory(...args),
+  getExecutionById: (...args: unknown[]) => mockGetExecution(...args),
 }));
 jest.mock('@lib/hooks/use-workflow-execution/app-instance', () => ({
   resolveWorkflowTargetApp: (...args: unknown[]) => mockResolveApp(...args),
@@ -180,6 +182,7 @@ describe.each(variants)(
       });
       mockSaveFailedWorkflow.mockResolvedValue({ success: true });
       mockGetHistory.mockResolvedValue({ success: true, data: [] });
+      mockGetExecution.mockResolvedValue({ success: true, data: null });
       mockFormatDate.mockReturnValue('2026-11-22');
       stream.mockImplementation(async () => ({
         progressStream: (async function* () {
@@ -232,6 +235,8 @@ describe.each(variants)(
       if (type === 'workflow') {
         expect(stream).toHaveBeenCalledWith(payload, 'app-route', undefined, {
           submissionId: 'submission-a',
+          workflowRecovery: true,
+          signal: expect.any(AbortSignal),
         });
       } else {
         expect(stream).toHaveBeenCalledWith('app-route', payload, {
@@ -246,6 +251,59 @@ describe.each(variants)(
         executionHistory: [expect.objectContaining({ id: 'execution-a' })],
         isExecuting: false,
       });
+    });
+
+    it('looks up the reserved Workflow after losing the dispatch response, without resending', async () => {
+      if (type !== 'workflow') return;
+      stream.mockRejectedValueOnce(new TypeError('Disconnected'));
+      mockGetExecution.mockResolvedValueOnce({
+        success: true,
+        data: {
+          ...reservation.execution,
+          metadata: { workflow_recovery: true },
+          status: 'completed',
+          outputs: { report: 'Recovered from server' },
+        },
+      });
+      const { result } = renderHook(() => useTask('app-route'));
+      await act(async () => {
+        expect(
+          await result.current.execute({ prompt: 'hello' }, reservation)
+        ).toBe(true);
+      });
+      expect(stream).toHaveBeenCalledTimes(1);
+      expect(mockGetExecution).toHaveBeenCalledWith(reservation.execution.id);
+      expect(mockSaveWorkflow).not.toHaveBeenCalled();
+      expect(mockSaveFailedWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('leaves a pilot reservation pending until the server takes over', async () => {
+      if (type !== 'workflow') return;
+      reservation.execution.workflow_dispatch = 'not_dispatched';
+      const response = deferred<unknown>();
+      stream.mockReturnValueOnce(response.promise);
+      const { result, unmount } = renderHook(() => useTask('app-route'));
+      let running!: Promise<boolean>;
+      act(() => {
+        running = result.current.execute({ prompt: 'hello' }, reservation);
+      });
+      await waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
+      expect(mockUpdateExecutionStatus).not.toHaveBeenCalled();
+      expect(
+        useWorkflowExecutionStore.getState().currentExecution?.status
+      ).toBe('pending');
+      unmount();
+      const dispatch = stream.mock.calls[0][3];
+      expect(dispatch.signal.aborted).toBe(true);
+      response.resolve({
+        serverManaged: true,
+        progressStream: (async function* () {
+          yield* [];
+        })(),
+        completionPromise: Promise.resolve({}),
+      });
+      await expect(running).resolves.toBe(false);
+      expect(mockSaveWorkflow).not.toHaveBeenCalled();
     });
 
     it.each([

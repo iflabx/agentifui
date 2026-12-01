@@ -28,6 +28,46 @@ export const EXECUTION_COLUMNS = `
   error_message, total_steps, total_tokens, elapsed_time, metadata,
   created_at::text, updated_at::text, completed_at::text`;
 
+const unclaimedWorkflow = `execution_type = 'workflow'
+  AND conversation_id IS NOT NULL AND submission_id IS NOT NULL
+  AND status IN ('pending', 'running')
+  AND (metadata ->> 'workflow_recovery') IS DISTINCT FROM 'true'
+  AND external_execution_id IS NULL AND task_id IS NULL AND outputs IS NULL`;
+
+const submissionForExecution = `FROM agent_submissions submission
+  WHERE submission.user_id = app_executions.user_id
+    AND submission.service_instance_id = app_executions.service_instance_id
+    AND submission.submission_id = app_executions.submission_id`;
+
+export function workflowDispatchColumn(pilotParameter: string): string {
+  return `CASE WHEN service_instance_id::text = ${pilotParameter} AND ${unclaimedWorkflow}
+    THEN COALESCE((SELECT CASE WHEN submission.state IN ('registered','admitted','submitting')
+      THEN 'submitting' ELSE 'unknown' END ${submissionForExecution}),
+      'not_dispatched')
+    END AS workflow_dispatch`;
+}
+
+export function workflowPilotId(): string {
+  return process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID ?? '';
+}
+
+export async function stopUndispatchedWorkflow(
+  executionId: string,
+  actorUserId: string
+) {
+  return runWithPgSystemContext(async client => {
+    const result = await client.query(
+      `UPDATE app_executions SET status = 'stopped', error_message = 'TASK_NOT_DISPATCHED',
+        updated_at = NOW(), completed_at = NOW()
+       WHERE id = $1::uuid AND ${executionAccessSql('$2')}
+         AND service_instance_id::text = $3 AND ${unclaimedWorkflow}
+         AND NOT EXISTS (SELECT 1 ${submissionForExecution})`,
+      [executionId, actorUserId, workflowPilotId()]
+    );
+    return result.rowCount === 1;
+  });
+}
+
 export async function updateAccessibleExecution(
   executionId: string,
   actorUserId: string,
@@ -54,6 +94,8 @@ export async function updateAccessibleExecution(
       `UPDATE app_executions SET ${updates.join(', ')}
        WHERE id = ${idParameter}::uuid AND ${executionAccessSql(actorParameter)}
          ${allowInterruptedDelete ? '' : "AND (conversation_id IS NULL OR error_message IS DISTINCT FROM 'CLIENT_TASK_INTERRUPTED')"}
+         ${allowInterruptedDelete ? '' : "AND error_message IS DISTINCT FROM 'TASK_NOT_DISPATCHED'"}
+         ${allowInterruptedDelete ? '' : "AND (metadata ->> 'workflow_recovery') IS DISTINCT FROM 'true'"}
        RETURNING ${EXECUTION_COLUMNS}`,
       [...values, executionId, actorUserId]
     );
@@ -120,9 +162,9 @@ async function reserveTask(
     if (!active.rows[0] || prior.status === 'deleted')
       return toErrorResponse('Execution deleted or unavailable', 409);
     const refreshed = await client.query<AppExecutionRow>(
-      `SELECT ${EXECUTION_COLUMNS} FROM app_executions
+      `SELECT ${EXECUTION_COLUMNS}, ${workflowDispatchColumn('$3')} FROM app_executions
        WHERE id = $1::uuid AND ${executionAccessSql('$2')}`,
-      [prior.id, actorUserId]
+      [prior.id, actorUserId, workflowPilotId()]
     );
     if (!refreshed.rows[0])
       return toErrorResponse('Execution deleted or unavailable', 409);
@@ -190,7 +232,13 @@ async function reserveTask(
     [reservedConversationId, actorUserId, title.slice(0, 160)]
   );
   return toSuccessResponse({
-    execution: sanitizeExecution(result.rows[0]),
+    execution: sanitizeExecution({
+      ...result.rows[0],
+      ...(app.rows[0].task_type === 'workflow' &&
+      serviceInstanceId === workflowPilotId()
+        ? { workflow_dispatch: 'not_dispatched' as const }
+        : {}),
+    }),
     conversationId: reservedConversationId,
     replayed: false,
   });
@@ -261,12 +309,19 @@ export async function handleTaskExecutionAction(
         boundary: boundaryWindow,
         limit,
         table: 'app_executions',
-        columns: EXECUTION_COLUMNS,
+        columns: `${EXECUTION_COLUMNS}, ${workflowDispatchColumn('$5')}`,
         filter: `conversation_id = $1::uuid AND ${executionAccessSql('$4')}`,
         order: ['app_executions.created_at', 'app_executions.id'],
         read: async (sql, id, count) =>
-          (await client.query(sql, [conversationId, id, count, actorUserId]))
-            .rows,
+          (
+            await client.query(sql, [
+              conversationId,
+              id,
+              count,
+              actorUserId,
+              workflowPilotId(),
+            ])
+          ).rows,
       });
       if (!window.rows.length && boundaryWindow.direction === 'anchorId')
         return toErrorResponse('History position not found', 404);
@@ -288,13 +343,14 @@ export async function handleTaskExecutionAction(
       if (!boundary) return toErrorResponse('Invalid history cursor', 400);
     }
     const rows = await client.query<AppExecutionRow>(
-      `SELECT ${EXECUTION_COLUMNS} FROM app_executions
+      `SELECT ${EXECUTION_COLUMNS}, ${workflowDispatchColumn('$3')} FROM app_executions
        WHERE conversation_id = $1::uuid AND ${executionAccessSql('$2')}
-         ${boundary ? 'AND (created_at, id) < ($4::timestamptz, $5::uuid)' : ''}
-       ORDER BY created_at DESC, id DESC LIMIT $3`,
+         ${boundary ? 'AND (created_at, id) < ($5::timestamptz, $6::uuid)' : ''}
+       ORDER BY created_at DESC, id DESC LIMIT $4`,
       [
         conversationId,
         actorUserId,
+        workflowPilotId(),
         limit + 1,
         ...(boundary ? [boundary.created_at, boundary.id] : []),
       ]

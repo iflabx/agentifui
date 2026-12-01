@@ -632,6 +632,7 @@ LangChain applications do not prevent Dify from starting.
 Supported runtime controls:
 
 - `DIFY_PROXY_TIMEOUT_MS`
+- `DIFY_BACKGROUND_WORKFLOW_APP_ID` (optional AgentifUI application UUID, not the upstream Dify app ID; API runtime only)
 - `DIFY_UPLOAD_MAX_BYTES` (file/audio multipart requests only; default 16 MiB)
 - `DIFY_PROXY_CIRCUIT_ENABLED`
 - `DIFY_PROXY_CIRCUIT_FAILURE_THRESHOLD`
@@ -641,6 +642,15 @@ Supported runtime controls:
 - `DIFY_PROXY_CIRCUIT_FAILURE_STATUSES`
 - `DIFY_PROXY_CIRCUIT_SHARED_STATE_ENABLED`
 - `DIFY_PROXY_CIRCUIT_SHARED_METRICS_ENABLED`
+
+Leave `DIFY_BACKGROUND_WORKFLOW_APP_ID` empty to keep the existing behavior.
+When configured, new streaming executions submitted from the task chat for that
+native Dify Workflow can finish and save their result after the browser leaves.
+The browser can reopen the conversation to check that same execution. This is
+not live event replay or recovery across an API restart. The upstream SSE idle
+timeout still applies, as does a ten-minute total execution limit for this path.
+Unset the value to stop opting new runs in; let in-flight runs finish before
+restarting the API when possible.
 
 In the Fastify Dify proxy, `DIFY_PROXY_TIMEOUT_MS` covers the complete ordinary
 response, including body consumption. SSE responses switch to an idle deadline

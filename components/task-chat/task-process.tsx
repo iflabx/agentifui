@@ -92,13 +92,19 @@ export function TaskProcess({
       )
     : workflowSnapshotItems(execution.metadata, execution.id);
   const status =
-    !live &&
-    (['pending', 'running'].includes(execution.status) ||
-      execution.error_message === 'CLIENT_TASK_INTERRUPTED')
-      ? 'unknown'
-      : live
-        ? 'running'
-        : processStatus(execution.status);
+    execution.workflow_dispatch === 'not_dispatched' ||
+    execution.workflow_dispatch === 'submitting'
+      ? 'pending'
+      : !live &&
+          ((['pending', 'running'].includes(execution.status) &&
+            execution.metadata?.workflow_recovery !== true) ||
+            ['CLIENT_TASK_INTERRUPTED', 'TASK_OUTCOME_UNKNOWN'].includes(
+              execution.error_message ?? ''
+            ))
+        ? 'unknown'
+        : live
+          ? 'running'
+          : processStatus(execution.status);
   return (
     <ExecutionProcessDisclosure
       items={items}
