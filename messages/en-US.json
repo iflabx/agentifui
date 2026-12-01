@@ -3022,6 +3022,8 @@
     "stopped": "Stopped",
     "runAgain": "Use these inputs again",
     "viewResult": "View full result",
+    "notDispatched": "The Workflow was not started. You can reuse these inputs and submit again.",
+    "dispatching": "Submitting the Workflow. The server has not confirmed the start yet.",
     "recoverTask": "Mark interrupted and prepare another run"
   }
 }

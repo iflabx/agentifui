@@ -14,6 +14,7 @@ import type {
   DifyWorkflowRequestPayload,
   DifyWorkflowStreamResponse,
 } from '@lib/services/dify/types';
+import { streamDifyWorkflow } from '@lib/services/dify/workflow-service';
 import { useChatInputStore } from '@lib/stores/chat-input-store';
 import { useAutoAddFavoriteApp } from '@lib/stores/favorite-apps-store';
 import { useWorkflowExecutionStore } from '@lib/stores/workflow-execution-store';
@@ -126,7 +127,11 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
           getActions().unlockForm();
           return false;
         }
-        if (!confirmed && saved.data.metadata?.workflow_recovery !== true)
+        if (
+          !confirmed &&
+          saved.data.metadata?.workflow_recovery !== true &&
+          !saved.data.workflow_dispatch
+        )
           return undefined;
         getActions().updateCurrentExecution(saved.data);
         getActions().addExecutionToHistory(saved.data);
@@ -205,14 +210,16 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
         );
         getActions().setCurrentExecution(dbExecution);
 
-        const updateRunningResult = await updateExecutionStatus(
-          dbExecution.id,
-          'running'
-        );
-        if (!isCurrent()) return false;
-        if (!updateRunningResult.success || !updateRunningResult.data)
-          throw new Error('Task is deleted or no longer available');
-        getActions().updateCurrentExecution({ status: 'running' });
+        if (dbExecution.workflow_dispatch !== 'not_dispatched') {
+          const updateRunningResult = await updateExecutionStatus(
+            dbExecution.id,
+            'running'
+          );
+          if (!isCurrent()) return false;
+          if (!updateRunningResult.success || !updateRunningResult.data)
+            throw new Error('Task is deleted or no longer available');
+          getActions().updateCurrentExecution({ status: 'running' });
+        }
 
         const difyPayload: DifyWorkflowRequestPayload = {
           inputs: normalizedInputs,
@@ -224,9 +231,6 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
           '[Workflow Execution] Preparing to call Dify API, payload:',
           JSON.stringify(difyPayload, null, 2)
         );
-
-        const { streamDifyWorkflow } =
-          await import('@lib/services/dify/workflow-service');
 
         if (!isCurrent()) return false;
         generationDispatched = true;
@@ -244,6 +248,8 @@ export function useWorkflowExecution(instanceId: string, taskChat = false) {
         );
         if (streamResponse.serverManaged && isCurrent())
           getActions().updateCurrentExecution({
+            status: 'running',
+            workflow_dispatch: null,
             metadata: { ...dbExecution.metadata, workflow_recovery: true },
           });
 

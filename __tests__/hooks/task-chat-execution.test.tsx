@@ -277,6 +277,35 @@ describe.each(variants)(
       expect(mockSaveFailedWorkflow).not.toHaveBeenCalled();
     });
 
+    it('leaves a pilot reservation pending until the server takes over', async () => {
+      if (type !== 'workflow') return;
+      reservation.execution.workflow_dispatch = 'not_dispatched';
+      const response = deferred<unknown>();
+      stream.mockReturnValueOnce(response.promise);
+      const { result, unmount } = renderHook(() => useTask('app-route'));
+      let running!: Promise<boolean>;
+      act(() => {
+        running = result.current.execute({ prompt: 'hello' }, reservation);
+      });
+      await waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
+      expect(mockUpdateExecutionStatus).not.toHaveBeenCalled();
+      expect(
+        useWorkflowExecutionStore.getState().currentExecution?.status
+      ).toBe('pending');
+      unmount();
+      const dispatch = stream.mock.calls[0][3];
+      expect(dispatch.signal.aborted).toBe(true);
+      response.resolve({
+        serverManaged: true,
+        progressStream: (async function* () {
+          yield* [];
+        })(),
+        completionPromise: Promise.resolve({}),
+      });
+      await expect(running).resolves.toBe(false);
+      expect(mockSaveWorkflow).not.toHaveBeenCalled();
+    });
+
     it.each([
       'unmount',
       'navigation',

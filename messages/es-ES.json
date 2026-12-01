@@ -3022,6 +3022,8 @@
     "stopped": "Detenida",
     "runAgain": "Reutilizar estas entradas",
     "viewResult": "Ver resultado completo",
+    "notDispatched": "El flujo de trabajo no se inició. Puedes reutilizar estos datos y enviarlos de nuevo manualmente.",
+    "dispatching": "Enviando el flujo de trabajo. El servidor aún no ha confirmado el inicio.",
     "recoverTask": "Marcar interrumpida y preparar otra ejecución"
   }
 }
