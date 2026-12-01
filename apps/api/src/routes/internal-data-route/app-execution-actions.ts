@@ -9,7 +9,12 @@ import {
   toErrorResponse,
   toSuccessResponse,
 } from './helpers';
-import { updateAccessibleExecution } from './task-execution-actions';
+import {
+  stopUndispatchedWorkflow,
+  updateAccessibleExecution,
+  workflowDispatchColumn,
+  workflowPilotId,
+} from './task-execution-actions';
 import {
   type ApiActionResponse,
   type AppExecutionRow,
@@ -164,13 +169,14 @@ export async function handleAppExecutionAction(
           metadata,
           created_at::text,
           updated_at::text,
-          completed_at::text
+          completed_at::text,
+          ${workflowDispatchColumn('$3')}
         FROM app_executions
         WHERE id = $1::uuid
           AND ${executionAccessSql('$2')}
         LIMIT 1
       `,
-      [executionId, resolvedUserId]
+      [executionId, resolvedUserId, workflowPilotId()]
     );
 
     return toSuccessResponse(rows[0] ? sanitizeExecution(rows[0]) : null);
@@ -355,6 +361,12 @@ export async function handleAppExecutionAction(
     }
     if (!executionId || !status) {
       return toErrorResponse('Missing required fields', 400);
+    }
+    if (errorMessage === 'TASK_NOT_DISPATCHED') {
+      if (status !== 'stopped') return toErrorResponse('Invalid status', 400);
+      return (await stopUndispatchedWorkflow(executionId, actorUserId))
+        ? toSuccessResponse(true)
+        : toErrorResponse('Workflow dispatch state changed', 409);
     }
 
     const updates: string[] = [

@@ -406,6 +406,7 @@ export interface AppExecution {
   service_instance_id: string;
   conversation_id?: string | null;
   submission_id?: string | null;
+  workflow_dispatch?: 'not_dispatched' | 'submitting' | 'unknown' | null;
   execution_type: ExecutionType;
   external_execution_id: string | null; // workflow_run_id or message_id
   task_id: string | null; // Dify returned task_id (mainly for workflow)
