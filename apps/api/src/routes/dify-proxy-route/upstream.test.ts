@@ -19,6 +19,7 @@ import {
   assertDifyUploadStorage,
   saveDifyUpload,
 } from '../../lib/dify-upload-archive';
+import { runWithPgSystemContext } from '../../lib/pg-context';
 import {
   acceptDifyMessageEdit,
   sanitizeDifyMessageHistory,
@@ -68,6 +69,11 @@ jest.mock('../../lib/agent-submissions', () => ({
 
 jest.mock('../../lib/error-events', () => ({
   recordApiErrorEvent: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('../../lib/pg-context', () => ({
+  ...jest.requireActual('../../lib/pg-context'),
+  runWithPgSystemContext: jest.fn(),
 }));
 
 jest.mock('./message-edits', () => ({
@@ -1112,6 +1118,135 @@ describe('dispatchDifyUpstreamRequest trusted user context integration', () => {
       }
     }
   );
+
+  it('saves one reserved Workflow after the observer disconnects', async () => {
+    const context = createContext({ slug: ['workflows', 'run'] });
+    const appId = '00000000-0000-4000-8000-000000000456';
+    const executionId = '00000000-0000-4000-8000-000000000789';
+    const rootTaskId = '00000000-0000-4000-8000-000000000987';
+    const app = Fastify({ logger: false });
+    const previous = process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID;
+    process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID = appId;
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const encode = new TextEncoder();
+    const upstreamCancelled = jest.fn();
+    let resolveSaved!: () => void;
+    const saved = new Promise<void>(resolve => {
+      resolveSaved = resolve;
+    });
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('completed_at = NOW()')) resolveSaved();
+      return { rows: [{ id: executionId, user_id: context.actor.userId }] };
+    });
+    jest
+      .mocked(runWithPgSystemContext)
+      .mockImplementation(callback =>
+        callback({ query } as unknown as Parameters<typeof callback>[0])
+      );
+    mockedShouldInjectTrustedUserContext.mockReturnValue(false);
+    mockedFetch.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            stream = controller;
+          },
+          cancel: upstreamCancelled,
+        }),
+        { headers: { 'content-type': 'text/event-stream' } }
+      )
+    );
+    app.post('/stream', (request, reply) =>
+      dispatchDifyUpstreamRequest(
+        request,
+        reply,
+        context,
+        createTargetConfig({
+          appType: 'workflow',
+          serviceInstanceId: appId,
+          rootTaskId,
+          rawBody: { inputs: {}, response_mode: 'streaming' },
+        })
+      )
+    );
+    const send = (event: object) =>
+      stream.enqueue(encode.encode(`data: ${JSON.stringify(event)}\n\n`));
+    try {
+      await app.listen({ host: '127.0.0.1', port: 0 });
+      const { port } = app.server.address() as AddressInfo;
+      send({
+        event: 'workflow_started',
+        workflow_run_id: 'native-run',
+        task_id: 'native-stop-id',
+      });
+      await new Promise<void>((resolve, reject) => {
+        const request = httpRequest(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: '/stream',
+            method: 'POST',
+            headers: { 'x-agentifui-workflow-recovery': '1' },
+          },
+          response => {
+            const chunks: Buffer[] = [];
+            response.on('data', (chunk: Buffer) => {
+              chunks.push(chunk);
+              if (
+                !Buffer.concat(chunks).toString().includes('workflow_started')
+              )
+                return;
+              response.destroy();
+            });
+            response.on('close', resolve);
+            response.on('error', reject);
+          }
+        );
+        request.on('error', reject);
+        request.end();
+      });
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('external_execution_id = $3'),
+        [executionId, context.actor.userId, 'native-run', 'native-stop-id']
+      );
+      send({
+        event: 'workflow_finished',
+        workflow_run_id: 'native-run',
+        data: {
+          status: 'succeeded',
+          outputs: { report: 'saved without observer' },
+        },
+      });
+      stream.close();
+      await saved;
+      expect(upstreamCancelled).not.toHaveBeenCalled();
+      expect(mockedFetch).toHaveBeenCalledTimes(1);
+      expect(confirmSubmission).toHaveBeenCalledWith(rootTaskId, 'accepted');
+      expect(
+        query.mock.calls.filter(([sql]) => sql.includes('completed_at = NOW()'))
+      ).toHaveLength(1);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("status IN ('pending', 'running')"),
+        [
+          executionId,
+          context.actor.userId,
+          'completed',
+          null,
+          '{"report":"saved without observer"}',
+          null,
+          null,
+          null,
+          '[]',
+        ]
+      );
+    } finally {
+      if (previous === undefined)
+        delete process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID;
+      else process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID = previous;
+      jest.mocked(runWithPgSystemContext).mockReset();
+      app.server.closeAllConnections();
+      await app.close();
+    }
+  });
 
   it.each<[string, string | undefined]>([
     ['close', 'keep-alive'],

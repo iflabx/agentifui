@@ -50,6 +50,11 @@ import {
   shouldInjectTrustedUserContext,
 } from './trusted-user-context';
 import type { DifyProxyRequestContext, DifyProxyTargetConfig } from './types';
+import {
+  claimWorkflowRecovery,
+  detachWorkflowResponse,
+  workflowRecovery,
+} from './workflow-recovery';
 
 async function handleResilienceFailure(input: {
   request: FastifyRequest;
@@ -564,6 +569,23 @@ export async function dispatchDifyUpstreamRequest(
   }
 
   const downstream = new AbortController();
+  const recoveryRequested =
+    targetConfig.rootTaskId &&
+    process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID &&
+    targetConfig.serviceInstanceId ===
+      process.env.DIFY_BACKGROUND_WORKFLOW_APP_ID &&
+    actualMethod === 'POST' &&
+    slugPath === 'workflows/run' &&
+    request.headers['x-agentifui-workflow-recovery'] === '1' &&
+    isObjectRecord(targetConfig.rawBody) &&
+    targetConfig.rawBody.response_mode === 'streaming';
+  let recovery: ReturnType<typeof workflowRecovery> | undefined;
+  let finalizationDelegated = false;
+  const logRecoveryFailure = () =>
+    request.log.error(
+      { requestId: request.id },
+      'Workflow recovery persistence failed'
+    );
   if (
     actualMethod === 'POST' &&
     slugPath === 'files/upload' &&
@@ -590,7 +612,9 @@ export async function dispatchDifyUpstreamRequest(
   try {
     const resilienceResult = await fetchWithDifyProxyResilience({
       circuitKey,
-      requestSignal: downstream.signal,
+      requestSignal: recoveryRequested
+        ? AbortSignal.timeout(600_000)
+        : downstream.signal,
       execute: async signal => {
         if (targetConfig.rootTaskId)
           await markSubmissionSubmitting(targetConfig.rootTaskId);
@@ -601,6 +625,18 @@ export async function dispatchDifyUpstreamRequest(
             'AGENT_NOT_DISPATCHED'
           );
         signal.throwIfAborted();
+        if (recoveryRequested && targetConfig.rootTaskId) {
+          const execution = await claimWorkflowRecovery(
+            targetConfig.rootTaskId
+          );
+          if (!execution)
+            throw new AgentPolicyError(
+              409,
+              'AGENT_WORKFLOW_RESERVATION_REQUIRED'
+            );
+          recovery = workflowRecovery(execution);
+          reply.header('x-agentifui-workflow-recovery', '1');
+        }
         dispatched = true;
         const requestInit: RequestInit = {
           method: actualMethod,
@@ -617,6 +653,7 @@ export async function dispatchDifyUpstreamRequest(
     });
 
     if (!resilienceResult.ok) {
+      await recovery?.ended().catch(logRecoveryFailure);
       if (targetConfig.rootTaskId) {
         if (dispatched)
           await confirmSubmission(targetConfig.rootTaskId, 'unknown');
@@ -677,6 +714,54 @@ export async function dispatchDifyUpstreamRequest(
       clearDifyInputCapabilitiesCache();
     if (nativeRefusal && targetConfig.rootTaskId)
       await rejectUnacceptedSubmission(targetConfig.rootTaskId);
+    if (nativeRefusal) await recovery?.refused().catch(logRecoveryFailure);
+    let persistenceFailed = false;
+    const observed =
+      targetConfig.rootTaskId && !nativeRefusal
+        ? observeDifyResponse(
+            resilienceResult.response,
+            targetConfig.rootTaskId,
+            slugPath,
+            targetConfig.messageEdit
+              ? async event => {
+                  const hasMessageId =
+                    typeof event.message_id === 'string' && !!event.message_id;
+                  if (editAccepted && (!hasMessageId || editMessageBound))
+                    return;
+                  await acceptDifyMessageEdit(targetConfig.messageEdit!, event);
+                  editAccepted = true;
+                  if (hasMessageId) editMessageBound = true;
+                }
+              : undefined,
+            recovery
+              ? async event => {
+                  try {
+                    await recovery!.event(event);
+                  } catch {
+                    persistenceFailed = true;
+                    logRecoveryFailure();
+                  }
+                }
+              : undefined
+          )
+        : resilienceResult.response;
+    finalizationDelegated = Boolean(
+      recovery && !nativeRefusal && observed.body
+    );
+    const response = finalizationDelegated
+      ? detachWorkflowResponse(
+          observed,
+          () =>
+            persistenceFailed ? recovery!.saveFailed() : recovery!.ended(),
+          logRecoveryFailure
+        )
+      : observed;
+    if (!finalizationDelegated && !nativeRefusal)
+      await recovery?.ended().catch(logRecoveryFailure);
+    if (recovery && (reply.raw.destroyed || request.raw.aborted)) {
+      await response.body?.cancel().catch(() => undefined);
+      return;
+    }
     await sendUpstreamResponse({
       request,
       reply,
@@ -685,29 +770,7 @@ export async function dispatchDifyUpstreamRequest(
       slugPath,
       target,
       targetUrl,
-      upstream:
-        targetConfig.rootTaskId && !nativeRefusal
-          ? observeDifyResponse(
-              resilienceResult.response,
-              targetConfig.rootTaskId,
-              slugPath,
-              targetConfig.messageEdit
-                ? async event => {
-                    const hasMessageId =
-                      typeof event.message_id === 'string' &&
-                      !!event.message_id;
-                    if (editAccepted && (!hasMessageId || editMessageBound))
-                      return;
-                    await acceptDifyMessageEdit(
-                      targetConfig.messageEdit!,
-                      event
-                    );
-                    editAccepted = true;
-                    if (hasMessageId) editMessageBound = true;
-                  }
-                : undefined
-            )
-          : resilienceResult.response,
+      upstream: response,
       upstreamRequestStartedAt,
       resilienceElapsedMs: resilienceResult.elapsedMs,
       loadHistoryPage: async firstId => {
@@ -734,10 +797,12 @@ export async function dispatchDifyUpstreamRequest(
         }
       },
     });
-    if (targetConfig.rootTaskId)
+    if (targetConfig.rootTaskId && !finalizationDelegated)
       await confirmSubmission(targetConfig.rootTaskId, 'unknown');
   } catch (error) {
-    if (targetConfig.rootTaskId && dispatched)
+    if (!finalizationDelegated)
+      await recovery?.ended().catch(logRecoveryFailure);
+    if (targetConfig.rootTaskId && dispatched && !finalizationDelegated)
       await confirmSubmission(targetConfig.rootTaskId, 'unknown').catch(
         () => undefined
       );

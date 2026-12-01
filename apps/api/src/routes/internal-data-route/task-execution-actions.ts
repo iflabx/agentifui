@@ -54,6 +54,7 @@ export async function updateAccessibleExecution(
       `UPDATE app_executions SET ${updates.join(', ')}
        WHERE id = ${idParameter}::uuid AND ${executionAccessSql(actorParameter)}
          ${allowInterruptedDelete ? '' : "AND (conversation_id IS NULL OR error_message IS DISTINCT FROM 'CLIENT_TASK_INTERRUPTED')"}
+         ${allowInterruptedDelete ? '' : "AND (metadata ->> 'workflow_recovery') IS DISTINCT FROM 'true'"}
        RETURNING ${EXECUTION_COLUMNS}`,
       [...values, executionId, actorUserId]
     );

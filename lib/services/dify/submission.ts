@@ -1,5 +1,7 @@
 export interface DifySubmissionOptions {
   submissionId?: string;
+  workflowRecovery?: boolean;
+  signal?: AbortSignal;
 }
 
 export function definitiveTaskError(
@@ -21,5 +23,8 @@ export function difySubmissionHeaders(options?: DifySubmissionOptions) {
   return {
     'Content-Type': 'application/json',
     'x-agentifui-submission-id': options?.submissionId ?? crypto.randomUUID(),
+    ...(options?.workflowRecovery
+      ? { 'x-agentifui-workflow-recovery': '1' }
+      : {}),
   };
 }

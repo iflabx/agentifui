@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 
+import { confirmSubmission } from '../../apps/api/src/lib/agent-submissions';
 import {
   canReadDifyUpload,
   hasDifyUploadReference,
@@ -11,6 +12,10 @@ import {
   getPgPool,
   queryRowsWithPgUserContext,
 } from '../../apps/api/src/lib/pg-context';
+import {
+  claimWorkflowRecovery,
+  workflowRecovery,
+} from '../../apps/api/src/routes/dify-proxy-route/workflow-recovery';
 import { handleAppExecutionAction } from '../../apps/api/src/routes/internal-data-route/app-execution-actions';
 import { handleConversationAction } from '../../apps/api/src/routes/internal-data-route/conversation-actions';
 import { handleMessageAction } from '../../apps/api/src/routes/internal-data-route/message-actions';
@@ -553,6 +558,56 @@ describe('UC-02 migrated isolated database task history', () => {
         )
       ).rows[0].count
     ).toBe(0);
+  });
+
+  it('lets only the Workflow worker finalize a reserved run and preserves history access rules', async () => {
+    const submissionId = randomUUID();
+    const rootTaskId = randomUUID();
+    const task = data<Reservation>(await reserve({ submissionId }));
+    await database.query(
+      `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+        request_hash,target_fingerprint,backend_type,state)
+       VALUES($1,$2,$3,$4,$5,$5,'dify','submitting')`,
+      [rootTaskId, actor, apps[0], submissionId, 'a'.repeat(64)]
+    );
+    try {
+      const claimed = await claimWorkflowRecovery(rootTaskId);
+      expect(claimed).toEqual({ id: task.execution.id, user_id: actor });
+      expect((await complete(task.execution.id))?.statusCode).toBe(409);
+      const worker = workflowRecovery(claimed!);
+      await worker.event({
+        event: 'workflow_started',
+        workflow_run_id: 'workflow-native',
+        task_id: 'stop-native',
+      });
+      await worker.event({
+        event: 'workflow_finished',
+        workflow_run_id: 'workflow-native',
+        data: {
+          status: 'succeeded',
+          outputs: { report: 'Saved by the server' },
+        },
+      });
+      await worker.ended();
+      expect(data<Page>(await history(task.conversationId)).executions).toEqual(
+        [
+          expect.objectContaining({
+            id: task.execution.id,
+            submission_id: submissionId,
+            status: 'completed',
+            external_execution_id: 'workflow-native',
+            task_id: 'stop-native',
+            outputs: { report: 'Saved by the server' },
+          }),
+        ]
+      );
+      expect(
+        (await history(task.conversationId, {}, outsider))?.statusCode
+      ).toBe(404);
+      expect((await complete(task.execution.id))?.statusCode).toBe(409);
+    } finally {
+      await confirmSubmission(rootTaskId, 'finished');
+    }
   });
 
   it('preserves explicit interrupted/unknown task markers against late old writes, but allows a fresh submission and deletion', async () => {

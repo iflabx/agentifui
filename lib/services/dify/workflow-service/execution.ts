@@ -151,6 +151,7 @@ export async function streamDifyWorkflow(
       method: 'POST',
       headers,
       body: JSON.stringify(streamingPayload),
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
 
     console.log(
@@ -173,6 +174,8 @@ export async function streamDifyWorkflow(
     }
 
     const stream = response.body;
+    const serverManaged =
+      response.headers?.get('x-agentifui-workflow-recovery') === '1';
     let workflowRunId: string | null = null;
     let taskId: string | null = null;
     let completionSettled = false;
@@ -208,7 +211,7 @@ export async function streamDifyWorkflow(
 
     const recoverTerminalResult =
       async (): Promise<DifyWorkflowFinishedData | null> => {
-        if (!workflowRunId) {
+        if (serverManaged || !workflowRunId) {
           return null;
         }
 
@@ -404,6 +407,7 @@ export async function streamDifyWorkflow(
 
     return {
       progressStream,
+      serverManaged,
       getWorkflowRunId: () => workflowRunId,
       getTaskId: () => taskId,
       completionPromise,
