@@ -337,6 +337,45 @@ function TaskChatSession({
       setExecutions(previous => mergeTaskExecutions(previous, [current]));
   }, [runner.currentExecution, conversationId, actorId]);
   const busy = submitting || runner.isExecuting;
+  const observedExecutionId = !busy
+    ? executions.find(
+        execution =>
+          execution.metadata?.workflow_recovery === true &&
+          ['pending', 'running'].includes(execution.status)
+      )?.id
+    : undefined;
+  useEffect(() => {
+    if (!observedExecutionId || !conversationId) return;
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const observe = async () => {
+      const response = await getExecutionById(observedExecutionId);
+      if (!active) return;
+      if (
+        !response.success ||
+        !response.data ||
+        response.data.conversation_id !== conversationId ||
+        response.data.user_id !== actorId ||
+        response.data.service_instance_id !== appId
+      ) {
+        setExecutions(previous =>
+          previous.filter(item => item.id !== observedExecutionId)
+        );
+        setLoadFailed(true);
+        return;
+      }
+      const record = response.data;
+      setExecutions(previous => mergeTaskExecutions(previous, [record]));
+      if (['pending', 'running'].includes(record.status) && ++attempts < 125)
+        timer = setTimeout(() => void observe(), 5000);
+    };
+    timer = setTimeout(() => void observe(), 1500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [actorId, appId, conversationId, observedExecutionId]);
   const unresolved =
     !busy &&
     executions.some(execution =>
@@ -347,6 +386,7 @@ function TaskChatSession({
   const prepareAgain = async (execution: AppExecution) => {
     if (busy || loadFailed) return;
     if (['pending', 'running'].includes(execution.status)) {
+      if (execution.metadata?.workflow_recovery === true) return;
       const interrupted = await updateExecutionStatus(
         execution.id,
         'stopped',
@@ -557,10 +597,15 @@ function TaskExecutionTurn({
   onShowResult: () => void;
 }) {
   const t = useTranslations('taskChat');
+  const pending = ['pending', 'running'].includes(execution.status);
+  const managedRunning =
+    pending && execution.metadata?.workflow_recovery === true;
   const unknown =
     !live &&
-    (['pending', 'running'].includes(execution.status) ||
-      execution.error_message === 'CLIENT_TASK_INTERRUPTED');
+    ((pending && !managedRunning) ||
+      ['CLIENT_TASK_INTERRUPTED', 'TASK_OUTCOME_UNKNOWN'].includes(
+        execution.error_message ?? ''
+      ));
   const output =
     live && streamedText ? streamedText : taskOutputText(execution.outputs);
   return (
@@ -601,15 +646,24 @@ function TaskExecutionTurn({
             {t('unknown')}
           </p>
         )}
-        {execution.error_message &&
-          execution.error_message !== 'CLIENT_TASK_INTERRUPTED' && (
-            <p role="alert" className="mt-2 text-sm text-red-600">
-              {execution.error_message}
-            </p>
-          )}
+        {!live && managedRunning && (
+          <p role="status" className="text-xs text-stone-500">
+            {t('running')}
+          </p>
+        )}
+        {execution.error_message && !unknown && (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            {execution.error_message === 'WORKFLOW_UPSTREAM_FAILED'
+              ? t('failed')
+              : execution.error_message === 'WORKFLOW_RESULT_SAVE_FAILED'
+                ? t('historyFailed')
+                : execution.error_message}
+          </p>
+        )}
         <div className="mt-2 flex items-center gap-4 text-xs">
           {onReuse &&
-            (['pending', 'running'].includes(execution.status) ? (
+            !managedRunning &&
+            (pending ? (
               <button
                 type="button"
                 disabled={reuseDisabled}
