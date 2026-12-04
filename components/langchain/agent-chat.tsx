@@ -211,6 +211,7 @@ function AgentChatSession({
     (chat.singleTask && Boolean(chat.view.conversationId));
   const composerInput = useAgentComposerInput({
     appId,
+    backendType: chat.backendType,
     actorId,
     scope,
     enabled: chat.acceptsInputCapabilities === true,

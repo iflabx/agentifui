@@ -200,6 +200,7 @@
         "sending": "Invio in corso...",
         "uploading": "Caricamento in corso...",
         "uploadFailed": "Caricamento fallito",
+        "emptyAttachment": "Non puoi allegare file vuoti. Scegli un file con del contenuto.",
         "capabilitiesUnavailable": "Impossibile caricare i requisiti di input. Riprova.",
         "capabilitiesChanged": "I requisiti di input sono cambiati. Controlla i campi e gli allegati prima di inviare di nuovo.",
         "capabilitiesUnsupported": "Requisiti di input non supportati. Controlla la configurazione dell'app.",

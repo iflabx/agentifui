@@ -128,6 +128,7 @@ export function useAgentChat(
   const newDraftVersion = useRef(0);
   const [appName, setAppName] = useState('');
   const [appDescription, setAppDescription] = useState<string | null>(null);
+  const [backendType, setBackendType] = useState<'dify' | 'langchain'>();
   const [textOnly, setTextOnly] = useState(false);
   const [acceptsInputCapabilities, setAcceptsInputCapabilities] =
     useState(false);
@@ -263,7 +264,11 @@ export function useAgentChat(
         setUnconfirmed(false);
         setPendingSubmissionId(null);
         const result = await agentRequest<{
-          app: { name: string; description?: string | null };
+          app: {
+            name: string;
+            description?: string | null;
+            backendType?: 'dify' | 'langchain';
+          };
           protocol?: string;
           interactionMode?: string;
           acceptsInputCapabilities?: boolean;
@@ -277,6 +282,7 @@ export function useAgentChat(
         if (lifetime.signal.aborted) return;
         setAppName(result.app.name);
         setAppDescription(result.app.description ?? null);
+        setBackendType(result.app.backendType);
         setTextOnly(result.interactionMode === 'text-only');
         setAcceptsInputCapabilities(result.acceptsInputCapabilities === true);
         setHumanInput(result.capabilities?.humanInput === true);
@@ -853,6 +859,7 @@ export function useAgentChat(
     draftScope,
     appName,
     appDescription,
+    backendType,
     textOnly,
     acceptsInputCapabilities,
     humanInput,

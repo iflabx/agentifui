@@ -200,6 +200,7 @@
         "sending": "Sending...",
         "uploading": "Uploading...",
         "uploadFailed": "Upload failed",
+        "emptyAttachment": "Empty files cannot be attached. Choose a file with content.",
         "capabilitiesUnavailable": "Unable to load input requirements. Retry.",
         "capabilitiesChanged": "Input requirements have changed. Review the fields and attachments before sending again.",
         "capabilitiesUnsupported": "Input requirements are not supported. Check the app configuration.",
