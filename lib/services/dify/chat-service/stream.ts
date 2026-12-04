@@ -1,6 +1,11 @@
+import { AppRequestError } from '@lib/errors/app-error';
 import { parseSseStream } from '@lib/utils/sse-parser';
 import { scanThinkMarkup } from '@lib/utils/think-markup';
 
+import {
+  difyNativeRefusalStatus,
+  hasDifySubmissionIdentity,
+} from '../../../../packages/shared/src/dify-submission';
 import {
   type DifySubmissionOptions,
   difySubmissionHeaders,
@@ -457,6 +462,7 @@ export async function streamDifyChat(
     let conversationId: string | null = null;
     let taskId: string | null = null;
     let acceptanceEmitted = false;
+    let editHasNativeIdentity = false;
     const callbackCalledRef = { value: false };
 
     let completionResolve: (value: {
@@ -610,8 +616,22 @@ export async function streamDifyChat(
             );
           }
 
+          if (payload.editSourceId && !editHasNativeIdentity)
+            editHasNativeIdentity = hasDifySubmissionIdentity(event);
+          const acceptedEditError =
+            payload.editSourceId &&
+            !acceptanceEmitted &&
+            event.event === 'error' &&
+            typeof event.task_id === 'string' &&
+            Boolean(event.task_id) &&
+            typeof event.conversation_id === 'string' &&
+            Boolean(event.conversation_id) &&
+            event.conversation_id === payload.conversation_id &&
+            (!conversationId || conversationId === event.conversation_id) &&
+            (!taskId || taskId === event.task_id);
           const isRejectedEvent =
-            event.event === 'error' || event.event === 'workflow_paused';
+            (event.event === 'error' && !acceptedEditError) ||
+            event.event === 'workflow_paused';
           if (!isRejectedEvent && event.conversation_id) {
             if (!conversationId) {
               conversationId = event.conversation_id;
@@ -961,9 +981,18 @@ export async function streamDifyChat(
               break;
             case 'error':
               console.error('[Dify Service] Dify API Error Event:', event);
-              const errorInfo = new Error(
-                `Dify API error: ${event.code} - ${event.message}`
-              );
+              const message = `Dify API error: ${event.code} - ${event.message}`;
+              const refusalStatus = payload.editSourceId
+                ? difyNativeRefusalStatus(
+                    event,
+                    response.status,
+                    editHasNativeIdentity
+                  )
+                : undefined;
+              const errorInfo =
+                refusalStatus === undefined
+                  ? new Error(message)
+                  : new AppRequestError(message, refusalStatus);
               resolveFirstAnswer(false);
               completionReject(errorInfo);
               throw errorInfo;

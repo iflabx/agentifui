@@ -1,3 +1,4 @@
+import { isDefiniteEditRejection } from '@lib/hooks/chat-interface/edit-recovery';
 import { useChatflowExecutionStore } from '@lib/stores/chatflow-execution-store';
 import {
   normalizeCompletedAssistantReply,
@@ -35,6 +36,122 @@ async function collectStream(
 
   return content;
 }
+
+describe('streamDifyChat edit failures', () => {
+  async function failStream(
+    event: Record<string, unknown>,
+    { edit = true, prior = [] }: { edit?: boolean; prior?: unknown[] } = {}
+  ) {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: createSseBody([...prior, event]),
+    });
+    const onAccepted = jest.fn();
+    const response = await streamDifyChat(
+      {
+        query: 'replacement',
+        user: 'user-1',
+        response_mode: 'streaming',
+        conversation_id: 'original',
+        ...(edit
+          ? { editSourceId: 'source', editMessageId: 'replacement' }
+          : {}),
+      },
+      'app-1',
+      undefined,
+      undefined,
+      undefined,
+      onAccepted
+    );
+    const completion = response.completionPromise!.catch(error => error);
+    const failure = await collectStream(response.answerStream).catch(
+      error => error
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(await completion).toBe(failure);
+    return { failure, onAccepted };
+  }
+
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('confirms a matching edit binding before surfacing the first-frame failure', async () => {
+    const { failure, onAccepted } = await failStream({
+      event: 'error',
+      code: 'internal_error',
+      status: 500,
+      conversation_id: 'original',
+      task_id: 'native-task',
+    });
+    expect(onAccepted).toHaveBeenCalledTimes(1);
+    expect(onAccepted).toHaveBeenCalledWith({
+      externalId: 'original',
+      taskId: 'native-task',
+    });
+    expect(isDefiniteEditRejection(failure)).toBe(false);
+  });
+
+  it.each([
+    ['native refusal without identity', { code: 'invalid_param' }, true],
+    ['unrecognized code with a 400', { code: 'internal_error' }, false],
+    [
+      'native refusal with an ID',
+      { code: 'invalid_param', message_id: 'native' },
+      false,
+    ],
+    [
+      'mismatched binding',
+      {
+        code: 'invalid_param',
+        task_id: 'native-task',
+        conversation_id: 'other',
+      },
+      false,
+    ],
+  ] as const)(
+    'classifies an edit error: %s',
+    async (_name, fields, rejected) => {
+      const { failure, onAccepted } = await failStream({
+        event: 'error',
+        status: 400,
+        ...fields,
+      });
+      expect(onAccepted).not.toHaveBeenCalled();
+      expect(isDefiniteEditRejection(failure)).toBe(rejected);
+    }
+  );
+
+  it('keeps a refusal after an earlier native identity out of rollback', async () => {
+    const { failure, onAccepted } = await failStream(
+      { event: 'error', code: 'invalid_param', status: 400 },
+      { prior: [{ event: 'message', message_id: 'native' }] }
+    );
+    expect(onAccepted).not.toHaveBeenCalled();
+    expect(isDefiniteEditRejection(failure)).toBe(false);
+  });
+
+  it.each([undefined, 'native-task'])(
+    'does not change first-frame errors for ordinary sends (task: %s)',
+    async taskId => {
+      const { failure, onAccepted } = await failStream(
+        {
+          event: 'error',
+          code: 'invalid_param',
+          status: 400,
+          ...(taskId ? { task_id: taskId, conversation_id: 'original' } : {}),
+        },
+        { edit: false }
+      );
+      expect(onAccepted).not.toHaveBeenCalled();
+      expect(isDefiniteEditRejection(failure)).toBe(false);
+    }
+  );
+});
 
 describe('streamDifyChat agent_thought handling', () => {
   async function collectEvents(events: unknown[]) {
