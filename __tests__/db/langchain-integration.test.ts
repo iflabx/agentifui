@@ -1110,6 +1110,14 @@ it('rejects a suspended account after cache expiry without invoking the model', 
 });
 
 it('deduplicates simultaneous first submissions across two API instances before conversation allocation', async () => {
+  const readUsage = async () =>
+    (
+      await database.query<{ used_count: number }>(
+        'SELECT used_count FROM group_app_permissions WHERE group_id=$1 AND service_instance_id=$2',
+        [groupId, applications[0]]
+      )
+    ).rows[0].used_count;
+  const initialUsage = await readUsage();
   const submissionId = randomUUID();
   const first = submit(0, 'hold-race', { submissionId });
   await waitFor(
@@ -1138,18 +1146,22 @@ it('deduplicates simultaneous first submissions across two API instances before 
     ).rows[0].count
   ).toBe(1);
   expect(
-    (
-      await database.query(
-        'SELECT count(*)::int AS count FROM messages WHERE conversation_id=$1',
-        [replayIds.conversationId]
-      )
-    ).rows[0].count
-  ).toBe(2);
-  expect(
     events((await submit(0, 'hold-race', { submissionId, server: 1 })).body).at(
       -1
     )
   ).toMatchObject({ executionStatus: 'success', persistenceStatus: 'saved' });
+  const history = await action(0, 'messages.getPage', {
+    conversationId: replayIds.conversationId,
+  });
+  expect(history.statusCode).toBe(200);
+  expect(history.json().data.messages).toEqual([
+    expect.objectContaining({ role: 'user', content: 'hold-race' }),
+    expect.objectContaining({
+      role: 'assistant',
+      content: 'synthetic answer 1',
+    }),
+  ]);
+  expect(await readUsage()).toBe(initialUsage + 1);
   expect(modelCalls()).toHaveLength(1);
 });
 
