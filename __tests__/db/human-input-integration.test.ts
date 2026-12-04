@@ -1433,6 +1433,50 @@ it('releases an undispatched native preflight failure, replays the old key befor
   }
 });
 
+it('proves only a matching released response on the authorized pending interaction', async () => {
+  const task = await start();
+  const submissionId = randomUUID();
+  const statusPath = `/conversations/${task.conversationId}/interactions`;
+  const lookup = (
+    interactionId = task.interaction.id,
+    attemptId = submissionId
+  ) =>
+    `${statusPath}?${new URLSearchParams({ interactionId, submissionId: attemptId })}`;
+  expect((await request(lookup())).json()).not.toHaveProperty('notDispatched');
+
+  const prepared = await reservePrepared(task, {
+    submissionId,
+    action: 'approve',
+    comment: '',
+  });
+  expect((await request(lookup())).json()).not.toHaveProperty('notDispatched');
+  expect(await releaseUndispatchedResume(prepared.run.id)).toBe(true);
+  const before = calls.length;
+  const proof = await request(lookup());
+  expect(proof.statusCode).toBe(200);
+  expect(proof.json()).toMatchObject({
+    notDispatched: true,
+    interactions: [{ id: task.interaction.id, status: 'pending' }],
+  });
+  expect(proof.json().interactions[0]).not.toHaveProperty('resumeRunId');
+  for (const path of [
+    statusPath,
+    lookup(randomUUID()),
+    lookup(task.interaction.id, randomUUID()),
+  ]) {
+    const response = await request(path);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).not.toHaveProperty('notDispatched');
+  }
+  expect((await request(lookup(), 1)).statusCode).toBe(404);
+  expect(calls).toHaveLength(before);
+  expect(resumePosts()).toHaveLength(0);
+
+  const next = await reservePrepared(task);
+  expect((await request(lookup())).json()).not.toHaveProperty('notDispatched');
+  expect(await releaseUndispatchedResume(next.run.id)).toBe(true);
+});
+
 it('replays a released key while a new claim exists, without altering that claim or bypassing current authorization', async () => {
   const task = await start();
   const answer = {

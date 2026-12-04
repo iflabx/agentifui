@@ -30,6 +30,7 @@ import {
   publicAgentInteraction,
   reserveInteractionResponse,
   validateInteractionDecision,
+  wasInteractionResponseNotDispatched,
 } from '../lib/agent-interactions-repository';
 import {
   type AgentDeliverables,
@@ -390,6 +391,17 @@ export const agentRunsRoutes: FastifyPluginAsync<{
     async request => {
       const { app, actor } = await context(request, options.config);
       const conversationId = uuid(routeParams(request).conversationId);
+      const { interactionId, submissionId } = request.query as Record<
+        string,
+        unknown
+      >;
+      const attempt =
+        interactionId !== undefined || submissionId !== undefined
+          ? {
+              interactionId: uuid(interactionId),
+              submissionId: uuid(submissionId),
+            }
+          : undefined;
       let interactions = await listInteractions(
         app,
         actor.userId,
@@ -429,7 +441,20 @@ export const agentRunsRoutes: FastifyPluginAsync<{
           conversationId
         );
       }
-      return { interactions: interactions.map(publicAgentInteraction) };
+      const notDispatched =
+        attempt &&
+        app.backendType === 'langchain' &&
+        app.humanInput &&
+        (await wasInteractionResponseNotDispatched({
+          app,
+          userId: actor.userId,
+          conversationId,
+          ...attempt,
+        }));
+      return {
+        interactions: interactions.map(publicAgentInteraction),
+        ...(notDispatched ? { notDispatched: true } : {}),
+      };
     }
   );
 

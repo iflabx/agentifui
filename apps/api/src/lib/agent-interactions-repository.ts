@@ -144,6 +144,41 @@ export async function listInteractions(
   );
 }
 
+export async function wasInteractionResponseNotDispatched(input: {
+  app: AgentApp;
+  userId: string;
+  conversationId: string;
+  interactionId: string;
+  submissionId: string;
+}): Promise<boolean> {
+  const { app, userId, conversationId, interactionId } = input;
+  return storage(() =>
+    runWithPgSystemContext(async client => {
+      const { rows } = await client.query<{ not_dispatched: boolean }>(
+        `SELECT EXISTS (${INTERACTION_SELECT}
+          AND binding.service_instance_id = $1::uuid AND origin.conversation_id = $4::uuid
+          AND interaction.id = $5::uuid AND interaction.status = 'pending'
+          AND (interaction.expires_at IS NULL OR interaction.expires_at > clock_timestamp())
+          AND EXISTS (SELECT 1 FROM backend_runs attempt
+            WHERE attempt.user_id = origin.user_id AND attempt.service_instance_id = origin.service_instance_id
+              AND attempt.conversation_id = origin.conversation_id AND attempt.root_run_id = origin.id
+              AND attempt.submission_id = $6::uuid AND attempt.run_kind = 'resume'
+              AND attempt.execution_status = 'error' AND attempt.persistence_status = 'saved'
+              AND attempt.error_code = 'AGENT_RESUME_NOT_DISPATCHED')) AS not_dispatched`,
+        [
+          app.id,
+          userId,
+          app.fingerprint,
+          conversationId,
+          interactionId,
+          input.submissionId,
+        ]
+      );
+      return rows[0]?.not_dispatched === true;
+    })
+  );
+}
+
 export async function getInteractionForActor(
   app: AgentApp,
   userId: string,

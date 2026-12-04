@@ -418,6 +418,46 @@ describe('shared agent interactions', () => {
     expect(bodies[0].submissionId).not.toBe(bodies[1].submissionId);
   });
 
+  it('unlocks a lost response only after read-only proof for its original submission', async () => {
+    const submissions: string[] = [];
+    let confirmed = false;
+    jest.mocked(agentRequest).mockImplementation(async (_app, path, init) => {
+      if (init?.method === 'POST') {
+        submissions.push(JSON.parse(init.body as string).submissionId);
+        throw new AgentRequestError(503);
+      }
+      const url = new URL(path, 'https://example.invalid');
+      if (confirmed) {
+        expect(url.pathname).toBe('/conversations/conversation/interactions');
+        expect(url.searchParams.get('interactionId')).toBe(pending.id);
+        expect(url.searchParams.get('submissionId')).toBe(submissions[0]);
+      }
+      return {
+        interactions: [pending],
+        ...(confirmed ? { notDispatched: true } : {}),
+      } as never;
+    });
+    const { result } = renderHook(() => useAgentInteractions(options));
+    await waitFor(() => expect(result.current.items).toEqual([pending]));
+    await act(async () => result.current.respond(pending.id, 'approve', ''));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.uncertainId).toBe(pending.id);
+    expect(result.current.notDispatched).not.toBe(true);
+
+    confirmed = true;
+    act(() => result.current.check());
+    await waitFor(() => expect(result.current.notDispatched).toBe(true));
+    expect(result.current.uncertainId).toBeUndefined();
+    expect(result.current.processing).toBe(false);
+    expect(result.current.responseError).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+
+    confirmed = false;
+    await act(async () => result.current.respond(pending.id, 'reject', ''));
+    expect(submissions).toHaveLength(2);
+    expect(submissions[0]).not.toBe(submissions[1]);
+  });
+
   it.each([
     {
       label: 'running',
