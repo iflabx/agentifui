@@ -12,7 +12,6 @@ import { usePathname } from 'next/navigation';
 
 import { ConversationTitleButton } from './conversation-title-button';
 import { DesktopUserAvatar } from './desktop-user-avatar';
-import { WorkflowHistoryButton } from './workflow-history-button';
 
 /**
  * Desktop top navigation bar component
@@ -67,9 +66,6 @@ export function NavBar() {
         </div>
 
         <div className="flex items-center space-x-2">
-          {/* Workflow history button (only shows on workflow and text generation pages) */}
-          <WorkflowHistoryButton />
-
           {/* User avatar button */}
           <DesktopUserAvatar />
         </div>
