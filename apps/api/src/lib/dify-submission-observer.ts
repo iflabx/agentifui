@@ -1,17 +1,12 @@
 import {
+  difyNativeRefusalStatus,
+  hasDifySubmissionIdentity,
+} from '@agentifui/shared';
+
+import {
   confirmSubmission,
   rejectUnacceptedSubmission,
 } from './agent-submissions';
-
-const NATIVE_REFUSAL_CODES = new Set([
-  'invalid_param',
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'app_unavailable',
-  'provider_not_initialize',
-  'model_currently_not_support',
-]);
 
 export function observeDifyResponse(
   upstream: Response,
@@ -41,24 +36,10 @@ export function observeDifyResponse(
         ? (event.data as Record<string, unknown>)
         : {};
     if (event.event === 'workflow_started') workflow = true;
-    const hasIdentity = [
-      event.task_id,
-      event.message_id,
-      event.workflow_run_id,
-      event.event === 'workflow_started' ||
-      event.event === 'workflow_finished' ||
-      (!sse && workflow)
-        ? data.id
-        : undefined,
-    ].some(identity => typeof identity === 'string' && identity.length > 0);
+    const hasIdentity = hasDifySubmissionIdentity(event, !sse && workflow);
     if (
       !accepted &&
-      !hasIdentity &&
-      typeof event.code === 'string' &&
-      NATIVE_REFUSAL_CODES.has(event.code) &&
-      [400, 401, 403, 404, 413, 415, 422].includes(
-        Number(event.status ?? upstream.status)
-      )
+      difyNativeRefusalStatus(event, upstream.status, hasIdentity) !== undefined
     ) {
       await rejectUnacceptedSubmission(taskId);
       terminal = true;
