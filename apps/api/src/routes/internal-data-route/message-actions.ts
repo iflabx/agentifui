@@ -293,7 +293,7 @@ export async function handleMessageAction(
           ? 0
           : 1;
 
-    const rows = await runWithPgSystemContext(async client => {
+    const result = await runWithPgSystemContext(async client => {
       await lockMessageEditConversation(client, conversationId);
       if (
         !(await loadConversationOwnedByActor(
@@ -322,7 +322,7 @@ export async function handleMessageAction(
              WHERE id = $1::uuid RETURNING *`,
             [existing.rows[0].id, JSON.stringify(metadata)]
           );
-          return merged.rows;
+          return { message: merged.rows[0], inserted: false };
         }
       }
       const inserted = await client.query<MessageRow>(
@@ -385,14 +385,14 @@ export async function handleMessageAction(
           sequenceIndex,
         ]
       );
-      return inserted.rows;
+      return { message: inserted.rows[0], inserted: true };
     });
 
-    if (!rows) return toErrorResponse('Conversation not found', 404);
-    const saved = rows[0] ? sanitizeMessage(rows[0]) : null;
+    if (!result) return toErrorResponse('Conversation not found', 404);
+    const saved = result.message ? sanitizeMessage(result.message) : null;
 
-    if (saved && role === 'assistant') {
-      const preview = buildAssistantPreview(content);
+    if (result.inserted && saved && role === 'assistant') {
+      const preview = buildAssistantPreview(saved.content);
       try {
         await queryRowsWithPgSystemContext(
           `

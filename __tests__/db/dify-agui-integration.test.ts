@@ -819,6 +819,22 @@ it('deduplicates submissions across replicas and counts quota once without anoth
     runId: run.id,
     persistenceStatus: 'saved',
   });
+  const history = await action('messages.getPage', {
+    conversationId: run.conversation_id,
+  });
+  expect(history.statusCode).toBe(200);
+  expect(history.json().data.messages).toEqual([
+    expect.objectContaining({
+      id: run.user_message_id,
+      role: 'user',
+      content: 'hold-replay',
+    }),
+    expect.objectContaining({
+      id: run.result.messages[0].id,
+      role: 'assistant',
+      content: 'reply:hold-replay',
+    }),
+  ]);
   expect(generations()).toHaveLength(1);
   expect(
     (

@@ -200,6 +200,7 @@
         "sending": "Senden...",
         "uploading": "Hochladen...",
         "uploadFailed": "Upload fehlgeschlagen",
+        "emptyAttachment": "Leere Dateien können nicht angehängt werden. Wählen Sie eine Datei mit Inhalt aus.",
         "capabilitiesUnavailable": "Eingabeanforderungen konnten nicht geladen werden. Erneut versuchen.",
         "capabilitiesChanged": "Die Eingabeanforderungen wurden geändert. Prüfen Sie die Felder und Anhänge vor dem erneuten Senden.",
         "capabilitiesUnsupported": "Diese Eingabeanforderungen werden nicht unterstützt. App-Konfiguration prüfen.",

@@ -54,6 +54,7 @@ export function useAgentInteractions(input: {
   const uncertain = useRef<{
     scope: string;
     id: string;
+    submissionId: string;
     runId?: string;
   } | null>(null);
   const update = useRef(input.onUpdated);
@@ -98,11 +99,20 @@ export function useAgentInteractions(input: {
       useLangchainDraftStore.getState().actorEpoch === actorEpoch;
     const check = async () => {
       try {
+        const attempt = uncertain.current;
+        const lookup = attempt?.scope === scope && !attempt.runId;
+        const query = lookup
+          ? `?${new URLSearchParams({
+              interactionId: attempt.id,
+              submissionId: attempt.submissionId,
+            })}`
+          : '';
         const result = await agentRequest<{
           interactions: AgentInteraction[];
+          notDispatched?: boolean;
         }>(
           input.appId,
-          `/conversations/${encodeURIComponent(input.conversationId!)}/interactions`,
+          `/conversations/${encodeURIComponent(input.conversationId!)}/interactions${query}`,
           { signal: abort.signal }
         );
         if (!current()) return;
@@ -148,6 +158,20 @@ export function useAgentInteractions(input: {
             notDispatched = true;
           }
         }
+        if (
+          lookup &&
+          uncertain.current === attempt &&
+          result.notDispatched === true &&
+          items.some(
+            item =>
+              item.id === attempt.id &&
+              item.status === 'pending' &&
+              !item.resumeRunId
+          )
+        ) {
+          uncertain.current = null;
+          notDispatched = true;
+        }
         running ||= uncertain.current?.scope === scope;
         setState(previous => ({
           scope,
@@ -159,7 +183,9 @@ export function useAgentInteractions(input: {
           notDispatched:
             notDispatched ||
             (previous.scope === scope && previous.notDispatched),
-          ...(previous.scope === scope && previous.responseError
+          ...(!notDispatched &&
+          previous.scope === scope &&
+          previous.responseError
             ? { responseError: previous.responseError }
             : {}),
           ...(uncertain.current?.scope === scope
@@ -256,6 +282,7 @@ export function useAgentInteractions(input: {
     )
       return;
     const version = generation.current;
+    const submissionId = crypto.randomUUID();
     submitting.current = true;
     setState(previous => ({
       ...previous,
@@ -272,7 +299,7 @@ export function useAgentInteractions(input: {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            submissionId: crypto.randomUUID(),
+            submissionId,
             action,
             comment,
           }),
@@ -286,6 +313,7 @@ export function useAgentInteractions(input: {
       uncertain.current = {
         scope,
         id,
+        submissionId,
         runId: response.run.id ?? response.run.runId,
       };
       setState(previous => ({ ...previous, uncertainId: id }));
@@ -300,7 +328,7 @@ export function useAgentInteractions(input: {
         ([400, 401, 403, 404, 422, 429].includes(failure.status) ||
           (failure.status === 503 &&
             failure.detail?.code === 'CONTENT_MODERATION_UNAVAILABLE'));
-      if (!rejected) uncertain.current = { scope, id };
+      if (!rejected) uncertain.current = { scope, id, submissionId };
       setState(previous => ({
         ...previous,
         error: true,

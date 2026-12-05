@@ -337,6 +337,52 @@ it('rejects client-selected identities and protects local conversations and mess
   ).toBe(true);
 });
 
+it('keeps the latest preview and saved history when an older assistant save is retried', async () => {
+  const created = await action(0, 'conversations.createConversation', {
+    conversation: { title: 'Synthetic conversation', app_id: appName },
+  });
+  expect(created.statusCode).toBe(200);
+  const conversationId = created.json().data.id;
+  const save = (content: string, clientMessageId: string) =>
+    action(0, 'messages.save', {
+      message: {
+        conversation_id: conversationId,
+        role: 'assistant',
+        content,
+        metadata: { client_message_id: clientMessageId },
+      },
+    });
+
+  const first = await save('original answer', randomUUID());
+  expect(first.statusCode).toBe(200);
+  const original = first.json().data;
+  const latest = await save('latest answer', randomUUID());
+  expect(latest.statusCode).toBe(200);
+
+  const retry = await save('stale retry', original.metadata.client_message_id);
+  expect(retry.json().data).toMatchObject({
+    id: original.id,
+    content: 'original answer',
+  });
+  const history = await action(0, 'messages.getLatest', { conversationId });
+  expect(history.json().data).toEqual([
+    expect.objectContaining({ id: original.id, content: 'original answer' }),
+    expect.objectContaining({
+      id: latest.json().data.id,
+      content: 'latest answer',
+    }),
+  ]);
+  const conversation = await action(
+    0,
+    'conversations.getConversationByExternalId',
+    {
+      externalId: conversationId,
+    }
+  );
+  expect(conversation.json().data.last_message_preview).toBe('latest answer');
+  expect(upstreamRequests).toHaveLength(0);
+});
+
 it('does not accept client-saved execution identifiers as upstream ownership proof', async () => {
   const created = await action(0, 'appExecutions.create', {
     execution: {

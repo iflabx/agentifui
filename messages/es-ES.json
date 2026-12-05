@@ -200,6 +200,7 @@
         "sending": "Enviando...",
         "uploading": "Subiendo...",
         "uploadFailed": "Error al subir",
+        "emptyAttachment": "No se pueden adjuntar archivos vacíos. Elige un archivo que tenga contenido.",
         "capabilitiesUnavailable": "No se pudieron cargar los requisitos de entrada. Reinténtalo.",
         "capabilitiesChanged": "Han cambiado los requisitos de entrada. Revisa los campos y los adjuntos antes de volver a enviar.",
         "capabilitiesUnsupported": "Los requisitos de entrada no son compatibles. Revisa la configuración de la aplicación.",

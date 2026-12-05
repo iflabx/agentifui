@@ -200,6 +200,7 @@
         "sending": "送信中...",
         "uploading": "アップロード中...",
         "uploadFailed": "アップロード失敗",
+        "emptyAttachment": "空のファイルは添付できません。内容のあるファイルを選択してください。",
         "capabilitiesUnavailable": "入力要件を取得できません。再試行してください。",
         "capabilitiesChanged": "入力要件が変更されました。再送信する前に項目と添付ファイルを確認してください。",
         "capabilitiesUnsupported": "この入力要件には対応していません。アプリの設定を確認してください。",

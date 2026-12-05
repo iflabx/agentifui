@@ -6,3 +6,4 @@ export * from './diagnostic-privacy';
 export * from './message-edit';
 export * from './agent-input';
 export * from './conversation-turns';
+export * from './dify-submission';

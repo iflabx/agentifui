@@ -57,6 +57,8 @@ jest.mock('@components/chat-input/view', () => ({
     disabled,
     beforeInput,
     attachmentAction,
+    attachmentPreview,
+    editNotice,
     placeholder,
   }: {
     value: string;
@@ -65,6 +67,8 @@ jest.mock('@components/chat-input/view', () => ({
     disabled?: boolean;
     beforeInput?: React.ReactNode;
     attachmentAction?: React.ReactNode;
+    attachmentPreview?: React.ReactNode;
+    editNotice?: React.ReactNode;
     placeholder?: string;
   }) => (
     <form
@@ -76,6 +80,8 @@ jest.mock('@components/chat-input/view', () => ({
     >
       {beforeInput}
       {attachmentAction}
+      {attachmentPreview}
+      {editNotice}
       <textarea
         placeholder={placeholder}
         value={value}
@@ -162,6 +168,7 @@ describe('Agent chat draft', () => {
       draftScope: 'new:0',
       appName: 'Agent',
       appDescription: 'Agent description',
+      backendType: undefined,
       textOnly: false,
       acceptsInputCapabilities: false,
       humanInput: false,
@@ -222,6 +229,83 @@ describe('Agent chat draft', () => {
     view.rerender(<AgentChat appId="app" conversationId={null} />);
     expect(screen.getByText('Agent description')).toBeInTheDocument();
   });
+
+  it.each(['langchain', 'dify'] as const)(
+    'handles empty files in the %s attachment picker',
+    async backendType => {
+      const base = useAgentChat('app', null, 'user');
+      jest.mocked(useAgentChat).mockReturnValue({
+        ...base,
+        backendType,
+        acceptsInputCapabilities: true,
+      });
+      const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+        async (_url, options) =>
+          ({
+            ok: true,
+            json: async () =>
+              options?.method === 'POST'
+                ? { id: 'uploaded-file' }
+                : {
+                    version: 1,
+                    status: 'ready',
+                    text: { enabled: true, required: false },
+                    fields: [],
+                    attachmentSlots: [
+                      {
+                        key: 'reference',
+                        target: 'files',
+                        minCount: 0,
+                        maxCount: 3,
+                        methods: ['local_file'],
+                        allowedTypes: ['document'],
+                        extensions: ['txt'],
+                        maxBytesByType: { document: 2097152 },
+                      },
+                    ],
+                  },
+          }) as Response
+      );
+      const view = render(<AgentChat appId="app" conversationId={null} />);
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'fileTypeSelector.ariaLabel' })
+        ).toBeEnabled()
+      );
+      const picker = view.container.querySelector('input[type="file"]');
+      const empty = new File([], 'empty.txt', { type: 'text/plain' });
+      const valid = new File(['hello'], 'reference.txt', {
+        type: 'text/plain',
+      });
+      const uploadCalls = () =>
+        fetchMock.mock.calls.filter(
+          ([, options]) => options?.method === 'POST'
+        );
+
+      await act(async () => {
+        fireEvent.change(picker!, { target: { files: [empty] } });
+      });
+      if (backendType === 'langchain') {
+        expect(screen.getByText('input.emptyAttachment')).toBeInTheDocument();
+        expect(screen.queryByText('empty.txt')).not.toBeInTheDocument();
+        expect(uploadCalls()).toHaveLength(0);
+
+        await act(async () => {
+          fireEvent.change(picker!, { target: { files: [valid] } });
+        });
+        expect(
+          screen.queryByText('input.emptyAttachment')
+        ).not.toBeInTheDocument();
+        expect(screen.getByText('reference.txt')).toBeInTheDocument();
+      } else {
+        expect(
+          screen.queryByText('input.emptyAttachment')
+        ).not.toBeInTheDocument();
+        expect(screen.getByText('empty.txt')).toBeInTheDocument();
+      }
+      expect(uploadCalls()).toHaveLength(1);
+    }
+  );
 
   it('refreshes changed input requirements and preserves the text draft', async () => {
     const base = useAgentChat('app', null, 'user');

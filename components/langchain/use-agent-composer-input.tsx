@@ -113,6 +113,7 @@ function ParameterField({
 
 export function useAgentComposerInput({
   appId,
+  backendType,
   actorId,
   scope,
   enabled,
@@ -122,6 +123,7 @@ export function useAgentComposerInput({
   submissionError,
 }: {
   appId: string;
+  backendType?: 'dify' | 'langchain';
   actorId: string;
   scope: string | null;
   enabled: boolean;
@@ -228,6 +230,13 @@ export function useAgentComposerInput({
       return;
     }
     if (!ready || disabled) return;
+    if (backendType === 'langchain' && files.some(file => file.size === 0)) {
+      setUploadError({
+        scope: activeScope,
+        message: t('input.emptyAttachment'),
+      });
+      return;
+    }
     const result = useAttachmentStore
       .getState()
       .reserveFiles(files, entry.slot, entry.scope);
