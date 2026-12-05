@@ -1,5 +1,6 @@
 import { sanitizeDiagnosticText } from '@agentifui/shared';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 
 import {
@@ -30,10 +31,26 @@ export const AUDITED_ADMIN_ACTIONS = new Set([
   'apiKeys.create',
   'apiKeys.update',
   'apiKeys.delete',
+  'serviceInstances.setDefault',
   'serviceInstances.delete',
   'providers.deleteProvider',
 ]);
 
+const PROVIDER_ROUTING_FIELDS = [
+  'type',
+  'base_url',
+  'auth_type',
+  'is_active',
+  'is_default',
+];
+const APP_ROUTING_FIELDS = [
+  'provider_id',
+  'instance_id',
+  'api_path',
+  'is_default',
+  'visibility',
+  'config',
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isAuditedAdminAction(
   action: string,
@@ -42,8 +59,14 @@ export function isAuditedAdminAction(
   return (
     AUDITED_ADMIN_ACTIONS.has(action) ||
     action === 'apps.updateVisibility' ||
+    (action === 'providers.updateProvider' &&
+      PROVIDER_ROUTING_FIELDS.some(field =>
+        Object.hasOwn(object(payload?.updates), field)
+      )) ||
     (action === 'serviceInstances.update' &&
-      Object.hasOwn(object(payload?.updates), 'visibility'))
+      APP_ROUTING_FIELDS.some(field =>
+        Object.hasOwn(object(payload?.updates), field)
+      ))
   );
 }
 function uuid(value: unknown): string | null {
@@ -90,6 +113,30 @@ function countChanges(before: unknown[], after: unknown[]): number {
   ).length;
 }
 
+function publicSnapshots(rows: unknown[]): Record<string, unknown>[] {
+  return rows.map(row => {
+    const publicRow = { ...object(row) };
+    delete publicRow.routing_values;
+    return publicRow;
+  });
+}
+
+function changedRoutingFields(before: unknown[], after: unknown[]): string[] {
+  const values = (rows: unknown[]) =>
+    object(rows.map(row => object(row).routing_values).find(Boolean));
+  const previous = values(before);
+  const current = values(after);
+  return [
+    ...new Set([...Object.keys(previous), ...Object.keys(current)]),
+  ].filter(field => !isDeepStrictEqual(previous[field], current[field]));
+}
+
+function serviceTarget(payload: Record<string, unknown>, action: string) {
+  return uuid(
+    action === 'serviceInstances.setDefault' ? payload.instanceId : payload.id
+  );
+}
+
 export interface AdminAuditInput {
   action: string;
   payload: Record<string, unknown>;
@@ -103,14 +150,37 @@ async function snapshot(
   action: string,
   payload: Record<string, unknown>
 ): Promise<unknown[]> {
+  if (action === 'providers.updateProvider')
+    return (
+      await client.query(
+        `SELECT id,is_active,is_default,jsonb_build_object(
+          'type',type,'base_url',base_url,'auth_type',auth_type,
+          'is_active',is_active,'is_default',is_default
+        ) AS routing_values FROM providers WHERE id=$1::uuid`,
+        [uuid(payload.id)]
+      )
+    ).rows;
   if (
     action === 'apps.updateVisibility' ||
+    action === 'serviceInstances.setDefault' ||
     action === 'serviceInstances.update'
   )
     return (
       await client.query(
-        'SELECT id,provider_id,visibility,is_default FROM service_instances WHERE id=$1::uuid OR provider_id=ANY($2::uuid[]) ORDER BY id LIMIT 101',
-        [uuid(payload.id), payload.auditProviders || []]
+        `SELECT id,provider_id,visibility,is_default,
+          CASE WHEN id=$1::uuid AND $3::boolean THEN jsonb_build_object(
+            'instance_id',instance_id,'api_path',api_path,
+            'provider_id',provider_id,'visibility',visibility,'is_default',is_default,
+            'backend_type',config->'backend_type',
+            'assistant_id',config#>'{langchain,assistant_id}',
+            'dify_apptype',config#>'{app_metadata,dify_apptype}'
+          ) END AS routing_values
+        FROM service_instances WHERE id=$1::uuid OR provider_id=ANY($2::uuid[]) ORDER BY id LIMIT 101`,
+        [
+          serviceTarget(payload, action),
+          payload.auditProviders || [],
+          action === 'serviceInstances.update',
+        ]
       )
     ).rows;
   if (
@@ -200,6 +270,7 @@ async function snapshotScope(
   const payload: Record<string, unknown> = {
     ...input.payload,
     auditServices: [] as string[],
+    auditProviders: [] as string[],
     auditProviderId: null as string | null,
   };
   if (input.action.startsWith('apiKeys.')) {
@@ -234,17 +305,22 @@ async function snapshotScope(
           [uuid(payload.id)]
         )
       ).rows[0]?.provider_id || null;
-  if (input.action === 'serviceInstances.update')
+  if (
+    input.action === 'serviceInstances.update' ||
+    input.action === 'serviceInstances.setDefault'
+  )
     payload.auditProviders = [
       ...new Set(
         [
           (
             await client.query(
               'SELECT provider_id FROM service_instances WHERE id=$1::uuid',
-              [uuid(payload.id)]
+              [serviceTarget(payload, input.action)]
             )
           ).rows[0]?.provider_id,
-          uuid(object(payload.updates).provider_id),
+          input.action === 'serviceInstances.update'
+            ? uuid(object(payload.updates).provider_id)
+            : null,
         ].filter(Boolean)
       ),
     ];
@@ -275,7 +351,7 @@ async function insertEvent(
             ? uuid(input.payload.groupId)
             : input.action === 'groups.removeAllGroupAppPermissions'
               ? uuid(input.payload.serviceInstanceId)
-              : uuid(input.payload.id);
+              : serviceTarget(input.payload, input.action);
   await client.query(
     `INSERT INTO admin_audit_events(operation_id, request_id, actor_kind, actor_user_id,
     action, target_type, target_id, outcome, changes, reason_code)
@@ -386,14 +462,25 @@ async function authorize(
       'SELECT id FROM service_instances WHERE id=$1::uuid FOR UPDATE NOWAIT',
       [uuid(input.payload.id)]
     );
-  if (input.action === 'serviceInstances.update')
+  if (
+    input.action === 'serviceInstances.update' ||
+    input.action === 'serviceInstances.setDefault'
+  )
     await client.query(
       `SELECT id FROM service_instances
     WHERE id=$1::uuid OR provider_id IN(SELECT provider_id FROM service_instances WHERE id=$1::uuid)
       OR provider_id=$2::uuid ORDER BY id FOR UPDATE NOWAIT`,
-      [uuid(input.payload.id), uuid(object(input.payload.updates).provider_id)]
+      [
+        serviceTarget(input.payload, input.action),
+        input.action === 'serviceInstances.update'
+          ? uuid(object(input.payload.updates).provider_id)
+          : null,
+      ]
     );
-  if (input.action === 'providers.deleteProvider')
+  if (
+    input.action === 'providers.deleteProvider' ||
+    input.action === 'providers.updateProvider'
+  )
     await client.query(
       'SELECT id FROM providers WHERE id=$1::uuid FOR UPDATE NOWAIT',
       [uuid(input.payload.id)]
@@ -471,10 +558,14 @@ export async function runAuditedAdminMutation(
       operationId,
       'committed',
       {
-        before,
-        after,
+        before: publicSnapshots(before),
+        after: publicSnapshots(after),
         changed,
         changedCount,
+        ...(input.action === 'providers.updateProvider' ||
+        input.action === 'serviceInstances.update'
+          ? { routingFieldsChanged: changedRoutingFields(before, after) }
+          : {}),
         credentialChanged:
           countChanges(
             before.filter(

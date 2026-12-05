@@ -488,9 +488,13 @@ the main admin dashboard; direct server-side authorization still applies.
 After applying `20261119100000_add_admin_audit_events.sql`, the first audit scope
 covers user profile/role/status/create/delete and session revocation, group
 membership/application grants and group deletion, API-key changes, application
-visibility, and application/provider deletion that can remove grants or keys.
-Ordinary provider configuration and SSO changes are not yet included. There is
-no complete audit dashboard or claim of database-administrator tamper resistance.
+visibility, backend-routing edits, explicit default application switches, and
+application/provider deletion that can remove grants or keys. Routing edits cover
+Provider address, type, authentication, enabled/default status and application
+backend binding. The audit includes changed field names, not raw URLs, assistant
+identifiers or configuration values. New Provider/application creation, ordinary
+description-only edits and SSO changes are not covered. There is no complete
+audit dashboard or claim of database-administrator tamper resistance.
 
 Covered business writes and their safe before/after summaries share one
 transaction. Audit failure rolls back those writes. Summaries contain IDs,

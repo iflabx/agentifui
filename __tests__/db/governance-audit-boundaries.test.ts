@@ -66,7 +66,7 @@ function call(action: string, payload: Record<string, unknown>) {
 async function auditFor(operationId: string) {
   expect(operationId).toEqual(expect.any(String));
   const result = await fixtureDatabase().query(
-    'SELECT actor_user_id, action, outcome, changes, reason_code FROM admin_audit_events WHERE operation_id=$1::uuid',
+    'SELECT actor_user_id, action, target_id, outcome, changes, reason_code FROM admin_audit_events WHERE operation_id=$1::uuid',
     [operationId]
   );
   expect(result.rows).toHaveLength(1);
@@ -584,23 +584,87 @@ test('empty-group deletion is a change, while repeating deletion is an audited n
   });
 });
 
-test('real service update rolls back provider, visibility and both default repairs when audit fails', async () => {
+test('provider destination changes are audited without storing the address', async () => {
+  const previousUrl = 'https://upstream.example.invalid';
+  const newUrl = 'https://new-upstream.example.invalid/private-path';
+  try {
+    const response = await call('providers.updateProvider', {
+      id: oldProviderId,
+      updates: { base_url: newUrl },
+    });
+    expect(response.statusCode).toBe(200);
+    const event = await auditFor(response.json().operationId);
+    expect(event).toMatchObject({
+      action: 'providers.updateProvider',
+      target_id: oldProviderId,
+      outcome: 'committed',
+      changes: {
+        changed: true,
+        changedCount: 1,
+        routingFieldsChanged: ['base_url'],
+      },
+    });
+    expect(JSON.stringify(event)).not.toContain(previousUrl);
+    expect(JSON.stringify(event)).not.toContain(newUrl);
+
+    const repeated = await call('providers.updateProvider', {
+      id: oldProviderId,
+      updates: { base_url: newUrl },
+    });
+    expect(repeated.statusCode).toBe(200);
+    expect(await auditFor(repeated.json().operationId)).toMatchObject({
+      changes: { changed: false, changedCount: 0, routingFieldsChanged: [] },
+    });
+  } finally {
+    await fixtureDatabase().query(
+      'UPDATE providers SET base_url=$2 WHERE id=$1',
+      [oldProviderId, previousUrl]
+    );
+  }
+});
+
+test('explicit default changes audit both applications and use the actual selector', async () => {
+  const response = await call('serviceInstances.setDefault', {
+    instanceId: oldFallbackAppId,
+    id: newFallbackAppId,
+  });
+  expect(response.statusCode).toBe(200);
+  expect(await auditFor(response.json().operationId)).toMatchObject({
+    action: 'serviceInstances.setDefault',
+    target_id: oldFallbackAppId,
+    changes: {
+      changedCount: 2,
+      after: expect.arrayContaining([
+        expect.objectContaining({ id: movingAppId, is_default: false }),
+        expect.objectContaining({ id: oldFallbackAppId, is_default: true }),
+      ]),
+    },
+  });
+});
+
+test('real service update rolls back routing changes and both default repairs when audit fails', async () => {
   const before = await serviceState();
+  const assistantId = 'synthetic-private-assistant';
+  const privateConfig = 'synthetic-private-config';
   const failureFunction = `gov_boundary_fail_${randomUUID().replaceAll('-', '')}`;
   const failureTrigger = `gov_boundary_trigger_${randomUUID().replaceAll('-', '')}`;
   const payload = {
     id: movingAppId,
     updates: {
       provider_id: newProviderId,
-      visibility: 'private',
       is_default: false,
+      config: {
+        backend_type: 'langchain',
+        langchain: { assistant_id: assistantId },
+        private_field: privateConfig,
+      },
     },
   };
   await fixtureDatabase().query(`
     CREATE FUNCTION "${failureFunction}"() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM service_instances WHERE id='${movingAppId}'::uuid
-        AND provider_id='${newProviderId}'::uuid AND visibility='private' AND is_default=false)
+        AND provider_id='${newProviderId}'::uuid AND config->>'backend_type'='langchain' AND is_default=false)
         OR NOT EXISTS (SELECT 1 FROM service_instances WHERE id='${oldFallbackAppId}'::uuid AND is_default=true)
         OR NOT EXISTS (SELECT 1 FROM service_instances WHERE id='${newFallbackAppId}'::uuid AND is_default=true) THEN
         RAISE EXCEPTION 'GOVERNANCE_REPAIRS_NOT_REACHED';
@@ -622,6 +686,11 @@ test('real service update rolls back provider, visibility and both default repai
       changes: {},
     });
     expect(await serviceState()).toEqual(before);
+    const persisted = await fixtureDatabase().query(
+      'SELECT config FROM service_instances WHERE id=$1',
+      [movingAppId]
+    );
+    expect(persisted.rows[0].config).toEqual({});
   } finally {
     await fixtureDatabase().query(`
       DROP TRIGGER IF EXISTS "${failureTrigger}" ON admin_audit_events;
@@ -636,7 +705,7 @@ test('real service update rolls back provider, visibility and both default repai
       expect.objectContaining({
         id: movingAppId,
         provider_id: newProviderId,
-        visibility: 'private',
+        visibility: 'public',
         is_default: false,
       }),
       expect.objectContaining({
@@ -664,8 +733,15 @@ test('real service update rolls back provider, visibility and both default repai
       after: auditState(after),
       changed: true,
       changedCount: 3,
+      routingFieldsChanged: expect.arrayContaining([
+        'provider_id',
+        'backend_type',
+        'assistant_id',
+      ]),
     },
   });
+  expect(JSON.stringify(audit)).not.toContain(assistantId);
+  expect(JSON.stringify(audit)).not.toContain(privateConfig);
 });
 
 test.each(['member target profile', 'provider sibling service'] as const)(

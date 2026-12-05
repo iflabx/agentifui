@@ -1,5 +1,5 @@
 import { toSuccessResponse } from '../routes/internal-data-route/helpers';
-import { runAuditedAdminMutation } from './admin-audit';
+import { isAuditedAdminAction, runAuditedAdminMutation } from './admin-audit';
 import { getPgPool, queryRowsWithPgSystemContext } from './pg-context';
 
 jest.mock('./pg-context', () => ({
@@ -19,6 +19,19 @@ const input = {
 };
 
 test.each([
+  ['providers.updateProvider', { base_url: 'changed' }, true],
+  ['providers.updateProvider', { auth_type: 'changed' }, true],
+  ['providers.updateProvider', { is_active: false }, true],
+  ['providers.updateProvider', { name: 'changed' }, false],
+  ['serviceInstances.update', { provider_id: id }, true],
+  ['serviceInstances.update', { config: {} }, true],
+  ['serviceInstances.update', { description: 'changed' }, false],
+  ['serviceInstances.setDefault', {}, true],
+])('classifies routing mutations for %s (%j)', (action, updates, expected) => {
+  expect(isAuditedAdminAction(action, { updates })).toBe(expected);
+});
+
+test.each([
   ['apiKeys.delete', 'apiKeys', id],
   ['apiKeys.update', 'apiKeys', id],
   ['apiKeys.create', 'apiKeys', id],
@@ -29,6 +42,8 @@ test.each([
   ['users.updateUserProfile', 'users', '10000000-0000-4000-8000-000000000002'],
   ['users.batchUpdateUserRole', 'users', null],
   ['serviceInstances.update', 'serviceInstances', id],
+  ['serviceInstances.setDefault', 'serviceInstances', appId],
+  ['providers.updateProvider', 'providers', id],
   ['providers.deleteProvider', 'providers', id],
 ])(
   'audits the canonical target for %s',
@@ -48,6 +63,7 @@ test.each([
         action: action!,
         payload: {
           id: action === 'apiKeys.create' ? unrelatedUser : id,
+          instanceId: appId,
           groupId,
           userId: unrelatedUser,
           userIds: [id],
