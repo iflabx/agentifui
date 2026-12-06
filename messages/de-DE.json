@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "Standardkontingent pro Nutzer",
+      "overrideTitle": "Persönliches Kontingent pro Anwendung",
+      "chooseApp": "Anwendung",
+      "rule": "Kontingentregel",
+      "inherit": "Standard übernehmen",
+      "unlimited": "Unbegrenzt",
+      "limited": "Ausführungslimit",
+      "save": "Kontingent speichern",
+      "loading": "Persönliches Kontingent wird geladen…",
+      "inactive": "Die persönliche Erfassung ist inaktiv.",
+      "saved": "Persönliches Kontingent gespeichert.",
+      "error": "Persönliches Kontingent konnte nicht geladen oder gespeichert werden.",
+      "since": "Erfassung seit {date}",
+      "help": "Persönliche Kontingente gewähren keinen Zugriff und verändern keine Gruppenkontingente.",
+      "usage": "Persönlich: {used} genutzt · {reserved} reserviert · {remaining} verbleibend"
+    },
     "revokeSessions": "Alle Anmeldesitzungen widerrufen",
     "revokeConfirm": "Bestehende Sitzungen widerrufen? Eine erneute Anmeldung bleibt möglich; sperren Sie zuerst das Konto, um Zugriff zu verhindern. Bereits angenommene Antworten können weiterlaufen.",
     "revoked": "{count} Sitzungen widerrufen.",

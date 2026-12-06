@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "默认个人额度",
+      "overrideTitle": "按应用配置个人额度",
+      "chooseApp": "应用",
+      "rule": "额度规则",
+      "inherit": "继承默认",
+      "unlimited": "不限次数",
+      "limited": "次数上限",
+      "save": "保存额度",
+      "loading": "正在加载个人额度…",
+      "inactive": "个人额度计量尚未启用。",
+      "saved": "个人额度已保存。",
+      "error": "无法加载或保存个人额度。",
+      "since": "自 {date} 起计量",
+      "help": "个人额度不授予访问权限，也不会改变分组额度。",
+      "usage": "个人额度：已用 {used} · 预占 {reserved} · 剩余 {remaining}"
+    },
     "revokeSessions": "撤销全部登录会话",
     "revokeConfirm": "确定撤销此账号已有的登录会话？仍允许重新登录；如需禁止访问，请先暂停账号。已经开始的回复可能继续。",
     "revoked": "已撤销 {count} 个登录会话。",

@@ -16,6 +16,8 @@ import React from 'react';
 
 import { useTranslations } from 'next-intl';
 
+import { UserPersonalQuota } from '../permissions/personal-quota-editor';
+
 interface UserEditModalProps {
   isOpen: boolean;
   user: EnhancedUser | null;
@@ -501,6 +503,9 @@ export function UserEditModal({
               )}
             </DialogFooter>
           </form>
+        )}
+        {isOpen && !isLoading && user && canEditRoleStatus && (
+          <UserPersonalQuota key={user.id} userId={user.id} />
         )}
       </DialogContent>
     </Dialog>

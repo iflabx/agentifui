@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "Quota individuel par défaut",
+      "overrideTitle": "Quota personnel par application",
+      "chooseApp": "Application",
+      "rule": "Règle de quota",
+      "inherit": "Utiliser la valeur par défaut",
+      "unlimited": "Illimité",
+      "limited": "Limite d’exécutions",
+      "save": "Enregistrer le quota",
+      "loading": "Chargement du quota personnel…",
+      "inactive": "Le suivi des quotas personnels est inactif.",
+      "saved": "Quota personnel enregistré.",
+      "error": "Impossible de charger ou d’enregistrer le quota personnel.",
+      "since": "Suivi depuis le {date}",
+      "help": "Le quota personnel n’accorde pas l’accès et ne modifie pas le quota de groupe.",
+      "usage": "Personnel : {used} utilisées · {reserved} réservées · {remaining} restantes"
+    },
     "revokeSessions": "Révoquer toutes les sessions",
     "revokeConfirm": "Révoquer les sessions existantes ? Une nouvelle connexion reste possible ; suspendez le compte pour interdire l’accès. Les réponses déjà acceptées peuvent continuer.",
     "revoked": "{count} sessions révoquées.",

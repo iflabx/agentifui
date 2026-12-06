@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "預設個人額度",
+      "overrideTitle": "按應用程式設定個人額度",
+      "chooseApp": "應用程式",
+      "rule": "額度規則",
+      "inherit": "繼承預設",
+      "unlimited": "不限次數",
+      "limited": "次數上限",
+      "save": "儲存額度",
+      "loading": "正在載入個人額度…",
+      "inactive": "個人額度計量尚未啟用。",
+      "saved": "個人額度已儲存。",
+      "error": "無法載入或儲存個人額度。",
+      "since": "自 {date} 起計量",
+      "help": "個人額度不授予存取權，也不會變更群組額度。",
+      "usage": "個人額度：已用 {used} · 預留 {reserved} · 剩餘 {remaining}"
+    },
     "revokeSessions": "撤銷全部登入工作階段",
     "revokeConfirm": "確定撤銷此帳號現有的登入工作階段？仍允許重新登入；如需禁止存取，請先停用帳號。已開始的回覆可能繼續。",
     "revoked": "已撤銷 {count} 個登入工作階段。",

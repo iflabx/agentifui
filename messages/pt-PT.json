@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "Quota predefinida por utilizador",
+      "overrideTitle": "Quota pessoal por aplicação",
+      "chooseApp": "Aplicação",
+      "rule": "Regra da quota",
+      "inherit": "Herdar valor predefinido",
+      "unlimited": "Sem limite",
+      "limited": "Limite de execuções",
+      "save": "Guardar quota",
+      "loading": "A carregar a quota pessoal…",
+      "inactive": "A medição da quota pessoal não está ativa.",
+      "saved": "Quota pessoal guardada.",
+      "error": "Não foi possível carregar ou guardar a quota pessoal.",
+      "since": "Medição desde {date}",
+      "help": "A quota pessoal não concede acesso nem altera a quota do grupo.",
+      "usage": "Pessoal: {used} usadas · {reserved} reservadas · {remaining} restantes"
+    },
     "revokeSessions": "Revogar todas as sessões",
     "revokeConfirm": "Revogar as sessões existentes? É possível voltar a iniciar sessão; suspenda primeiro a conta para impedir o acesso. As respostas já aceites podem continuar.",
     "revoked": "Foram revogadas {count} sessões.",

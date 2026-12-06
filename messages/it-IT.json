@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "Quota predefinita per utente",
+      "overrideTitle": "Quota personale per applicazione",
+      "chooseApp": "Applicazione",
+      "rule": "Regola della quota",
+      "inherit": "Eredita valore predefinito",
+      "unlimited": "Illimitata",
+      "limited": "Limite di esecuzioni",
+      "save": "Salva quota",
+      "loading": "Caricamento della quota personale…",
+      "inactive": "Il conteggio personale non è attivo.",
+      "saved": "Quota personale salvata.",
+      "error": "Impossibile caricare o salvare la quota personale.",
+      "since": "Conteggio dal {date}",
+      "help": "La quota personale non concede accesso e non modifica la quota di gruppo.",
+      "usage": "Personale: {used} utilizzate · {reserved} riservate · {remaining} rimanenti"
+    },
     "revokeSessions": "Revoca tutte le sessioni",
     "revokeConfirm": "Revocare le sessioni esistenti? Un nuovo accesso resta possibile; sospendi prima l’account per impedire l’accesso. Le risposte già accettate possono continuare.",
     "revoked": "Revocate {count} sessioni.",

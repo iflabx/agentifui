@@ -1,5 +1,22 @@
 {
   "governance": {
+    "personalQuota": {
+      "defaultTitle": "Cuota predeterminada por usuario",
+      "overrideTitle": "Cuota personal por aplicación",
+      "chooseApp": "Aplicación",
+      "rule": "Regla de cuota",
+      "inherit": "Heredar valor predeterminado",
+      "unlimited": "Sin límite",
+      "limited": "Límite de ejecuciones",
+      "save": "Guardar cuota",
+      "loading": "Cargando cuota personal…",
+      "inactive": "La medición de cuotas personales no está activa.",
+      "saved": "Cuota personal guardada.",
+      "error": "No se pudo cargar o guardar la cuota personal.",
+      "since": "Medición desde el {date}",
+      "help": "La cuota personal no concede acceso ni cambia la cuota del grupo.",
+      "usage": "Personal: {used} usadas · {reserved} reservadas · {remaining} restantes"
+    },
     "revokeSessions": "Revocar todas las sesiones",
     "revokeConfirm": "¿Revocar las sesiones existentes? Se permite iniciar sesión de nuevo; suspenda primero la cuenta para impedir el acceso. Las respuestas ya aceptadas pueden continuar.",
     "revoked": "Se revocaron {count} sesiones.",
