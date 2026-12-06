@@ -223,6 +223,9 @@ export async function handleGroupAdminAction(
           gap.is_enabled,
           gap.usage_quota,
           gap.used_count,
+          (SELECT count(*)::int FROM agent_submissions pending
+            WHERE pending.quota_permission_id = gap.id
+              AND pending.quota_state = 'reserved') AS reserved_count,
           gap.created_at::text,
           si.id::text AS app_id,
           si.display_name AS app_display_name,
@@ -246,8 +249,35 @@ export async function handleGroupAdminAction(
       return toErrorResponse('Missing required fields', 400);
     }
 
-    const enabled = readBoolean(data.is_enabled, false);
-    if (!enabled) {
+    const hasUsageQuota = Object.prototype.hasOwnProperty.call(
+      data,
+      'usage_quota'
+    );
+    const usageQuota = data.usage_quota;
+    if (
+      hasUsageQuota &&
+      usageQuota !== null &&
+      (typeof usageQuota !== 'number' ||
+        !Number.isInteger(usageQuota) ||
+        usageQuota < 0 ||
+        usageQuota > 2147483647)
+    )
+      return toErrorResponse('Invalid usage quota', 400);
+
+    if (hasUsageQuota && data.is_enabled === undefined) {
+      const rows = await queryRowsWithPgSystemContext<GroupPermissionRow>(
+        `UPDATE group_app_permissions SET usage_quota = $3::integer
+         WHERE group_id = $1::uuid AND service_instance_id = $2::uuid AND is_enabled
+         RETURNING id::text, group_id::text, service_instance_id::text,
+           is_enabled, usage_quota, used_count, created_at::text`,
+        [groupId, serviceInstanceId, usageQuota]
+      );
+      return rows[0]
+        ? toSuccessResponse(sanitizeGroupPermissionRow(rows[0]))
+        : toErrorResponse('Group access is not enabled', 409);
+    }
+
+    if (!readBoolean(data.is_enabled, false)) {
       const rows = await queryRowsWithPgSystemContext<GroupPermissionRow>(
         `
           UPDATE group_app_permissions SET is_enabled = FALSE
@@ -270,22 +300,6 @@ export async function handleGroupAdminAction(
         created_at: new Date().toISOString(),
       });
     }
-
-    const hasUsageQuota = Object.prototype.hasOwnProperty.call(
-      data,
-      'usage_quota'
-    );
-    const usageQuotaRaw = data.usage_quota;
-    if (
-      hasUsageQuota &&
-      usageQuotaRaw !== null &&
-      (typeof usageQuotaRaw !== 'number' || !Number.isFinite(usageQuotaRaw))
-    )
-      return toErrorResponse('Invalid usage quota', 400);
-    const usageQuota =
-      typeof usageQuotaRaw === 'number' && Number.isFinite(usageQuotaRaw)
-        ? Math.max(0, Math.floor(usageQuotaRaw))
-        : null;
 
     const rows = await queryRowsWithPgSystemContext<GroupPermissionRow>(
       `
@@ -319,7 +333,7 @@ export async function handleGroupAdminAction(
         FROM upserted u
         LEFT JOIN service_instances si ON si.id = u.service_instance_id
       `,
-      [groupId, serviceInstanceId, usageQuota, hasUsageQuota]
+      [groupId, serviceInstanceId, usageQuota ?? null, hasUsageQuota]
     );
 
     return toSuccessResponse(

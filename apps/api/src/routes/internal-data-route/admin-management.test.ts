@@ -193,17 +193,36 @@ describe('group grant quota updates', () => {
     );
   });
 
-  it('does not turn an invalid quota into unlimited access', async () => {
+  it.each(['10', -1, 0.5, 2147483648])(
+    'rejects invalid quota input %j instead of coercing it',
+    async usageQuota => {
+      const result = await handleGroupAdminAction(
+        'groups.setGroupAppPermission',
+        {
+          groupId: actorId,
+          serviceInstanceId: targetId,
+          data: { is_enabled: true, usage_quota: usageQuota },
+        },
+        client
+      );
+      expect(result?.statusCode).toBe(400);
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not recreate or re-enable a grant during a quota-only change', async () => {
+    query.mockResolvedValueOnce({ rows: [] });
     const result = await handleGroupAdminAction(
       'groups.setGroupAppPermission',
       {
         groupId: actorId,
         serviceInstanceId: targetId,
-        data: { is_enabled: true, usage_quota: '10' },
+        data: { usage_quota: 0 },
       },
       client
     );
-    expect(result?.statusCode).toBe(400);
-    expect(query).not.toHaveBeenCalled();
+    expect(result?.statusCode).toBe(409);
+    expect(query.mock.calls[0][0]).toContain('AND is_enabled');
+    expect(query.mock.calls[0][0]).not.toContain('INSERT');
   });
 });

@@ -151,6 +151,7 @@ export interface GroupPermissionRow {
   is_enabled: boolean;
   usage_quota: number | null;
   used_count: number;
+  reserved_count?: number;
   created_at: string;
   app_id: string | null;
   app_display_name: string | null;

@@ -348,6 +348,54 @@ test.each([0, 10, null])(
   }
 );
 
+test('audits a quota-only edit and reports existing usage and reservations', async () => {
+  const groupId = await createGroup();
+  const grantId = await createGrant(groupId, movingAppId);
+  const taskId = randomUUID();
+  try {
+    await fixtureDatabase().query(
+      'UPDATE group_app_permissions SET used_count=3 WHERE id=$1',
+      [grantId]
+    );
+    await fixtureDatabase().query(
+      `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,
+        submission_id,request_hash,target_fingerprint,backend_type,state,quota_permission_id,quota_state)
+        VALUES($1,$2,$3,$4,repeat('a',64),repeat('b',64),'dify','admitted',$5,'reserved')`,
+      [taskId, targetId, movingAppId, randomUUID(), grantId]
+    );
+    const update = await call('groups.setGroupAppPermission', {
+      groupId,
+      serviceInstanceId: movingAppId,
+      data: { usage_quota: 4 },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(await auditFor(update.json().operationId)).toMatchObject({
+      action: 'groups.setGroupAppPermission',
+      outcome: 'committed',
+      changes: {
+        before: [expect.objectContaining({ id: grantId, usage_quota: 17 })],
+        after: [expect.objectContaining({ id: grantId, usage_quota: 4 })],
+      },
+    });
+    const listed = await call('groups.getGroupAppPermissions', { groupId });
+    expect(listed.json().data).toEqual([
+      expect.objectContaining({
+        id: grantId,
+        is_enabled: true,
+        usage_quota: 4,
+        used_count: 3,
+        reserved_count: 1,
+      }),
+    ]);
+  } finally {
+    await fixtureDatabase().query(
+      'DELETE FROM agent_submissions WHERE root_task_id=$1',
+      [taskId]
+    );
+    await fixtureDatabase().query('DELETE FROM groups WHERE id=$1', [groupId]);
+  }
+});
+
 test('rejects authentication email edits without changing either profile or account', async () => {
   const response = await call('users.updateUserProfile', {
     userId: targetId,

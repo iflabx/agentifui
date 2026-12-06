@@ -174,6 +174,9 @@ export function sanitizeGroupPermissionRow(
         ? null
         : Number(row.usage_quota),
     used_count: Number(row.used_count || 0),
+    ...(row.reserved_count === undefined
+      ? {}
+      : { reserved_count: Number(row.reserved_count) }),
     created_at: row.created_at,
     app: row.app_id
       ? {
