@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@components/ui';
 import type { EnhancedUser } from '@lib/db/users';
 import { useProfile } from '@lib/hooks/use-profile';
 import { useUserManagementStore } from '@lib/stores/user-management-store';
+import { SessionRevocationUnknownError } from '@lib/stores/user-management-store/mutation-actions';
 import { cn } from '@lib/utils';
 import { toast } from 'sonner';
 
@@ -122,8 +123,14 @@ export default function UsersManagementPage() {
         toast.warning(governanceT('cleanupPending'));
       setRevokeTarget(null);
       if (revokeTarget.id === currentUserId) window.location.reload();
-    } catch {
-      toast.error(governanceT('revokeFailed'));
+    } catch (error) {
+      if (error instanceof SessionRevocationUnknownError) {
+        toast.error(
+          governanceT('revokeUnknown', { operationId: error.operationId })
+        );
+      } else {
+        toast.error(governanceT('revokeFailed'));
+      }
     } finally {
       setRevoking(false);
     }

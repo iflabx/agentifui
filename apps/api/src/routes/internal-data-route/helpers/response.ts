@@ -9,6 +9,9 @@ import {
 import { recordApiErrorEvent } from '../../../lib/error-events';
 import { type ApiActionResponse, INTERNAL_DATA_HANDLER_HEADER } from '../types';
 
+const OPERATION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function toErrorResponse(
   message: string,
   statusCode: number
@@ -111,11 +114,19 @@ export function enrichResponsePayload(
 
     if (!payloadObject.app_error) {
       const resolvedMessage = legacyMessage || 'Request failed';
+      const operationId =
+        typeof payloadObject.operationId === 'string' &&
+        OPERATION_ID.test(payloadObject.operationId)
+          ? payloadObject.operationId
+          : undefined;
+      const isCommitUnknown = payloadObject.error === 'ADMIN_COMMIT_UNKNOWN';
       const detail = buildApiErrorDetail({
         status: statusCode,
         source: 'internal-data',
+        ...(isCommitUnknown ? { code: 'ADMIN_COMMIT_UNKNOWN' } : {}),
         requestId: request.id,
         userMessage: resolvedMessage,
+        ...(operationId ? { context: { operationId } } : {}),
       });
       payloadObject.app_error = detail;
       void recordApiErrorEvent({

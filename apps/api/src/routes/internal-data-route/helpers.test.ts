@@ -9,6 +9,11 @@ import {
   sanitizeMessage,
   sanitizeProfileRow,
 } from './helpers';
+import { enrichResponsePayload } from './helpers/response';
+
+jest.mock('../../lib/error-events', () => ({
+  recordApiErrorEvent: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe('internal data route helpers', () => {
   it('parses and normalizes basic values', () => {
@@ -66,6 +71,23 @@ describe('internal data route helpers', () => {
       auth_source: 'native',
       is_idp_managed: false,
       editable_fields: expect.arrayContaining(['full_name']),
+    });
+  });
+
+  it('preserves a safe operation id for unknown admin commits', () => {
+    const payload = enrichResponsePayload(
+      { id: 'request-1' } as never,
+      {
+        error: 'ADMIN_COMMIT_UNKNOWN',
+        operationId: '10000000-0000-4000-8000-000000000001',
+      },
+      503,
+      '10000000-0000-4000-8000-000000000002'
+    ) as Record<string, unknown>;
+
+    expect(payload.app_error).toMatchObject({
+      code: 'ADMIN_COMMIT_UNKNOWN',
+      context: { operationId: '10000000-0000-4000-8000-000000000001' },
     });
   });
 });
