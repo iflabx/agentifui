@@ -17,6 +17,8 @@ interface GroupAppPermission {
   service_instance_id: string;
   is_enabled: boolean;
   usage_quota: number | null;
+  used_count?: number;
+  reserved_count?: number;
 }
 
 interface AdminAppListItem {
@@ -41,6 +43,7 @@ export interface AppWithPermissions extends ServiceInstance {
     group_name: string;
     is_enabled: boolean;
     usage_quota: number | null;
+    usage?: { used: number; reserved: number };
   }>;
 }
 
@@ -88,7 +91,7 @@ interface PermissionManagementActions {
   setGroupPermission: (
     appId: string,
     groupId: string,
-    enabled: boolean,
+    enabled: boolean | undefined,
     quota?: number | null
   ) => Promise<boolean>;
 
@@ -296,6 +299,15 @@ export const usePermissionManagementStore = create<PermissionManagementStore>(
                   group_name: group.name,
                   is_enabled: appPermission?.is_enabled || false,
                   usage_quota: appPermission?.usage_quota ?? null,
+                  ...(typeof appPermission?.used_count === 'number' &&
+                  typeof appPermission.reserved_count === 'number'
+                    ? {
+                        usage: {
+                          used: appPermission.used_count,
+                          reserved: appPermission.reserved_count,
+                        },
+                      }
+                    : {}),
                 };
               }
 
@@ -419,7 +431,7 @@ export const usePermissionManagementStore = create<PermissionManagementStore>(
       setGroupPermission: async (
         appId: string,
         groupId: string,
-        enabled: boolean,
+        enabled: boolean | undefined,
         quota?: number | null
       ) => {
         if (
@@ -444,7 +456,7 @@ export const usePermissionManagementStore = create<PermissionManagementStore>(
               groupId,
               serviceInstanceId: appId,
               data: {
-                is_enabled: enabled,
+                ...(enabled !== undefined ? { is_enabled: enabled } : {}),
                 ...(quota !== undefined ? { usage_quota: quota } : {}),
               },
             }

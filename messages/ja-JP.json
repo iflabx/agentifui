@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "クォータを設定",
+              "unlimited": "回数無制限",
+              "times": "{count, number} 回",
+              "limitDisplay": "上限：{limit}",
+              "used": "使用済み：{count, number}",
+              "reserved": "予約済み：{count, number}",
+              "remaining": "残り：{remaining}",
+              "input": "実行回数の上限",
+              "save": "保存",
+              "cancel": "キャンセル",
+              "help": "グループで累計上限を共有します。0 にすると新規実行を停止し、設定を変更しても使用回数はリセットされません。",
+              "saved": "グループのクォータを保存しました。"
+            },
             "summary": "全 {total} グループ・許可済み {enabled} 件",
             "matchingCount": "一致 {count} 件",
             "searchPlaceholder": "グループ名または説明で検索",

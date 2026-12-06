@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "設定配額",
+              "unlimited": "不限次數",
+              "times": "{count, number} 次",
+              "limitDisplay": "上限：{limit}",
+              "used": "已用：{count, number}",
+              "reserved": "預留：{count, number}",
+              "remaining": "剩餘：{remaining}",
+              "input": "次數上限",
+              "save": "儲存",
+              "cancel": "取消",
+              "help": "群組成員共用累計配額。設為 0 將阻止新執行；修改配額不會重設用量。",
+              "saved": "群組配額已儲存。"
+            },
             "summary": "共 {total} 個群組，已授權 {enabled} 個",
             "matchingCount": "符合 {count} 個",
             "searchPlaceholder": "搜尋群組名稱或描述",

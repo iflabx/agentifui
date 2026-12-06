@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "Kontingent festlegen",
+              "unlimited": "Unbegrenzt",
+              "times": "{count, number} Ausführungen",
+              "limitDisplay": "Limit: {limit}",
+              "used": "Genutzt: {count, number}",
+              "reserved": "Reserviert: {count, number}",
+              "remaining": "Verbleibend: {remaining}",
+              "input": "Ausführungslimit",
+              "save": "Speichern",
+              "cancel": "Abbrechen",
+              "help": "Die Gruppe teilt sich dieses kumulative Limit. Null blockiert neue Ausführungen; Änderungen setzen die Nutzung nicht zurück.",
+              "saved": "Gruppenkontingent gespeichert."
+            },
             "summary": "{total} Gruppen · {enabled} berechtigt",
             "matchingCount": "{count} Treffer",
             "searchPlaceholder": "Gruppenname oder Beschreibung suchen",

@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "Set quota",
+              "unlimited": "Unlimited",
+              "times": "{count, number} runs",
+              "limitDisplay": "Limit: {limit}",
+              "used": "Used: {count, number}",
+              "reserved": "Reserved: {count, number}",
+              "remaining": "Remaining: {remaining}",
+              "input": "Run limit",
+              "save": "Save",
+              "cancel": "Cancel",
+              "help": "Group members share this cumulative limit. Zero blocks new runs; changes do not reset usage.",
+              "saved": "Group quota saved."
+            },
             "summary": "{total} groups · {enabled} authorized",
             "matchingCount": "{count} matching",
             "searchPlaceholder": "Search group name or description",

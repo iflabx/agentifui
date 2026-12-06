@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "配置额度",
+              "unlimited": "不限次数",
+              "times": "{count, number} 次",
+              "limitDisplay": "上限：{limit}",
+              "used": "已用：{count, number}",
+              "reserved": "预占：{count, number}",
+              "remaining": "剩余：{remaining}",
+              "input": "次数上限",
+              "save": "保存",
+              "cancel": "取消",
+              "help": "群组成员共享累计额度。设为 0 将阻止新执行；修改额度不会清零已用次数。",
+              "saved": "群组额度已保存。"
+            },
             "summary": "共 {total} 个群组，已授权 {enabled} 个",
             "matchingCount": "匹配 {count} 个",
             "searchPlaceholder": "搜索群组名称或描述",

@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "Configurar cuota",
+              "unlimited": "Sin límite",
+              "times": "{count, number} ejecuciones",
+              "limitDisplay": "Límite: {limit}",
+              "used": "Usadas: {count, number}",
+              "reserved": "Reservadas: {count, number}",
+              "remaining": "Restantes: {remaining}",
+              "input": "Límite de ejecuciones",
+              "save": "Guardar",
+              "cancel": "Cancelar",
+              "help": "El grupo comparte este límite acumulado. Cero bloquea nuevas ejecuciones; los cambios no reinician el uso.",
+              "saved": "Cuota del grupo guardada."
+            },
             "summary": "{total} grupos · {enabled} autorizados",
             "matchingCount": "{count} coincidencias",
             "searchPlaceholder": "Buscar por nombre o descripción del grupo",

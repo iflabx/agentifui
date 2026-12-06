@@ -2223,6 +2223,20 @@
             }
           },
           "groupPermissions": {
+            "quota": {
+              "edit": "Настроить квоту",
+              "unlimited": "Без ограничений",
+              "times": "Выполнений: {count, number}",
+              "limitDisplay": "Лимит: {limit}",
+              "used": "Использовано: {count, number}",
+              "reserved": "Зарезервировано: {count, number}",
+              "remaining": "Осталось: {remaining}",
+              "input": "Лимит выполнений",
+              "save": "Сохранить",
+              "cancel": "Отмена",
+              "help": "У группы общий накопительный лимит. Ноль блокирует новые запуски; изменение лимита не сбрасывает использование.",
+              "saved": "Квота группы сохранена."
+            },
             "summary": "Всего групп: {total} · С доступом: {enabled}",
             "matchingCount": "Найдено: {count}",
             "searchPlaceholder": "Поиск по названию или описанию группы",
