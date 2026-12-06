@@ -40,6 +40,13 @@ export interface SubmissionInput {
   credentialVersion?: string;
 }
 
+interface AdmissionPermission {
+  id: string;
+  group_id: string;
+  usage_quota: number | null;
+  used_count: number;
+}
+
 export function submissionId(value: unknown): string {
   if (
     typeof value !== 'string' ||
@@ -230,14 +237,10 @@ export async function admitSubmission(
     Number(counts.rows[0]?.app_count ?? 0) >= (limits.appLimit ?? 2)
   )
     throw new AgentPolicyError(429, 'AGENT_CONCURRENCY_LIMIT');
-  let permissionId: string | null = null;
+  let selectedPermission: AdmissionPermission | null = null;
   if (app.visibility === 'group_only') {
-    const permission = await client.query<{
-      id: string;
-      usage_quota: number | null;
-      used_count: number;
-    }>(
-      `SELECT gap.id, gap.usage_quota, gap.used_count FROM group_app_permissions gap
+    const permission = await client.query<AdmissionPermission>(
+      `SELECT gap.id, gap.usage_quota, gap.used_count, gap.group_id FROM group_app_permissions gap
        JOIN group_members gm ON gm.group_id = gap.group_id
        WHERE gap.service_instance_id = $1::uuid AND gm.user_id = $2::uuid AND gap.is_enabled = TRUE
        ORDER BY gap.created_at ASC, gap.id ASC LIMIT 1 FOR UPDATE OF gap`,
@@ -256,12 +259,21 @@ export async function admitSubmission(
         selected.usage_quota
     )
       throw new AgentPolicyError(429, 'AGENT_QUOTA_EXCEEDED');
-    permissionId = selected.id;
+    selectedPermission = selected;
   }
   await client.query(
     `UPDATE agent_submissions SET state = 'admitted', quota_permission_id = $2::uuid,
-    quota_state = $3, run_id = $4::uuid, updated_at = NOW() WHERE root_task_id = $1::uuid`,
-    [taskId, permissionId, permissionId ? 'reserved' : 'exempt', runId ?? null]
+    quota_state = $3, run_id = $4::uuid, quota_permission_id_at_admission = $2::uuid,
+    quota_group_id_at_admission = $5::uuid, quota_limit_at_admission = $6::integer,
+    updated_at = NOW() WHERE root_task_id = $1::uuid`,
+    [
+      taskId,
+      selectedPermission?.id ?? null,
+      selectedPermission ? 'reserved' : 'exempt',
+      runId ?? null,
+      selectedPermission?.group_id ?? null,
+      selectedPermission?.usage_quota ?? null,
+    ]
   );
 }
 
@@ -412,6 +424,7 @@ export async function confirmSubmission(
     }
     await client.query(
       `UPDATE agent_submissions SET state = $2, quota_state = CASE WHEN $2 <> 'unknown' AND quota_state = 'reserved' THEN 'counted' ELSE quota_state END,
+      first_accepted_at = CASE WHEN $2 IN ('accepted','finished') THEN COALESCE(first_accepted_at, NOW()) ELSE first_accepted_at END,
       updated_at = NOW() WHERE root_task_id = $1::uuid`,
       [
         taskId,
