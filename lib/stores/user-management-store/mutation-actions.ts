@@ -1,4 +1,5 @@
 import { callInternalDataAction } from '@lib/db/internal-data-api';
+import { AppRequestError } from '@lib/errors/app-error';
 import type { AccountStatus, UserRole } from '@lib/types/database';
 
 import {
@@ -13,6 +14,13 @@ import type {
   UserManagementStoreSet,
 } from './types';
 
+export class SessionRevocationUnknownError extends Error {
+  constructor(readonly operationId: string) {
+    super('Session revocation result is unknown');
+    this.name = 'SessionRevocationUnknownError';
+  }
+}
+
 export function createMutationActions(
   set: UserManagementStoreSet,
   get: UserManagementStoreGet
@@ -25,8 +33,17 @@ export function createMutationActions(
         'users.revokeAllSessions',
         { userId, reasonCode: 'ADMIN_REQUEST' }
       );
-      if (!result.success)
+      if (!result.success) {
+        const detail =
+          result.error instanceof AppRequestError ? result.error.detail : null;
+        const operationId = detail?.context?.operationId;
+        if (
+          detail?.code === 'ADMIN_COMMIT_UNKNOWN' &&
+          typeof operationId === 'string'
+        )
+          throw new SessionRevocationUnknownError(operationId);
         throw new Error(result.error?.message || 'Session revocation failed');
+      }
       return result.data;
     },
     updateUser: async (userId: string, updates: Partial<EnhancedUser>) => {
