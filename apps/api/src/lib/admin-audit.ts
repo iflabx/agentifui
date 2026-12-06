@@ -28,6 +28,8 @@ export const AUDITED_ADMIN_ACTIONS = new Set([
   'groups.setGroupAppPermission',
   'groups.removeGroupAppPermission',
   'groups.removeAllGroupAppPermissions',
+  'personalQuota.setDefault',
+  'personalQuota.setOverride',
   'apiKeys.create',
   'apiKeys.update',
   'apiKeys.delete',
@@ -133,7 +135,11 @@ function changedRoutingFields(before: unknown[], after: unknown[]): string[] {
 
 function serviceTarget(payload: Record<string, unknown>, action: string) {
   return uuid(
-    action === 'serviceInstances.setDefault' ? payload.instanceId : payload.id
+    action.startsWith('personalQuota.')
+      ? payload.serviceInstanceId
+      : action === 'serviceInstances.setDefault'
+        ? payload.instanceId
+        : payload.id
   );
 }
 
@@ -150,6 +156,30 @@ async function snapshot(
   action: string,
   payload: Record<string, unknown>
 ): Promise<unknown[]> {
+  if (action.startsWith('personalQuota.')) {
+    const appId = serviceTarget(payload, action);
+    const userId = uuid(payload.userId);
+    if (action === 'personalQuota.setDefault')
+      return (
+        await client.query(
+          `SELECT id, personal_quota_limit AS quota_limit,
+          CASE WHEN personal_quota_limit IS NULL THEN 'unlimited' ELSE 'limit' END AS mode
+        FROM service_instances WHERE id=$1::uuid`,
+          [appId]
+        )
+      ).rows;
+    return (
+      await client.query(
+        `SELECT si.id, $2::uuid AS user_id, override.quota_limit,
+        CASE WHEN override.user_id IS NULL THEN 'inherit'
+          WHEN override.quota_limit IS NULL THEN 'unlimited' ELSE 'limit' END AS mode
+      FROM service_instances si LEFT JOIN agent_personal_quota_overrides override
+        ON override.service_instance_id=si.id AND override.user_id=$2::uuid
+      WHERE si.id=$1::uuid`,
+        [appId, userId]
+      )
+    ).rows;
+  }
   if (action === 'providers.updateProvider')
     return (
       await client.query(
@@ -337,7 +367,8 @@ async function insertEvent(
   createdId?: string | null
 ): Promise<void> {
   const targetType =
-    input.action === 'groups.removeAllGroupAppPermissions'
+    input.action === 'groups.removeAllGroupAppPermissions' ||
+    input.action.startsWith('personalQuota.')
       ? 'serviceInstances'
       : input.action.split('.')[0];
   const targetId =
@@ -396,7 +427,9 @@ async function authorize(
     ...new Set(
       [
         input.actorUserId!,
-        ...(input.action.startsWith('users.') || input.action.includes('Member')
+        ...(input.action.startsWith('users.') ||
+        input.action.includes('Member') ||
+        input.action === 'personalQuota.setOverride'
           ? targets(input.payload, input.action)
           : []),
         uuid(object(input.payload.apiKey).user_id),
@@ -428,6 +461,11 @@ async function authorize(
     [input.tokens, input.actorUserId, INTERNAL_AUTH_ISSUER]
   );
   if (!actor.rows.length) throw new Error('ADMIN_AUTHORIZATION_REVOKED');
+  if (input.action.startsWith('personalQuota.'))
+    await client.query(
+      'SELECT id FROM service_instances WHERE id=$1::uuid FOR UPDATE NOWAIT',
+      [serviceTarget(input.payload, input.action)]
+    );
   if (input.action.startsWith('groups.')) {
     const groupId = uuid(input.payload.groupId);
     if (groupId)

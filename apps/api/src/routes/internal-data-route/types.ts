@@ -272,6 +272,9 @@ export const LOCAL_USER_ACTIONS = new Set([
 ]);
 
 export const LOCAL_GROUP_ADMIN_ACTIONS = new Set([
+  'personalQuota.get',
+  'personalQuota.setDefault',
+  'personalQuota.setOverride',
   'groups.getGroups',
   'groups.createGroup',
   'groups.updateGroup',
@@ -327,6 +330,9 @@ export const LOCAL_ERROR_OBSERVABILITY_ACTIONS = new Set([
 ]);
 
 export const ADMIN_ACTIONS = new Set([
+  'personalQuota.get',
+  'personalQuota.setDefault',
+  'personalQuota.setOverride',
   'users.revokeAllSessions',
   'audit.getRecent',
   'tasks.getRecent',

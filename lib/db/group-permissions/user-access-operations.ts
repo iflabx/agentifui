@@ -67,7 +67,11 @@ export async function checkUserAppPermission(
       });
     }
 
-    return success(result);
+    return success(
+      result.error_message === 'quota exceeded'
+        ? { ...result, has_access: true, error_message: null }
+        : result
+    );
   } catch (error) {
     console.error('Exception while checking user app permission:', error);
     return failure(new Error('Permission check failed'));

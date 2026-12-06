@@ -199,6 +199,116 @@ it('keeps a replay attached to one task and rejects changed input without alloca
   });
 });
 
+it('keeps personal and group accounting atomic across activation, unknown and replay', async () => {
+  const legacy = await register();
+  await database.query(
+    'INSERT INTO agent_personal_quota_activation(started_at) VALUES(clock_timestamp())'
+  );
+  const read = async (taskId: string) =>
+    (
+      await database.query(
+        'SELECT quota_state,personal_quota_state,personal_quota_source,personal_quota_limit_at_admission FROM agent_submissions WHERE root_task_id=$1',
+        [taskId]
+      )
+    ).rows[0];
+  try {
+    await database.query(
+      'UPDATE group_app_permissions SET usage_quota=10 WHERE id=$1',
+      [permission]
+    );
+    await database.query(
+      'UPDATE service_instances SET personal_quota_limit=1 WHERE id=$1',
+      [application]
+    );
+    await admit(legacy.task.root_task_id);
+    await confirmSubmission(legacy.task.root_task_id, 'finished');
+    expect(
+      (await read(legacy.task.root_task_id)).personal_quota_state
+    ).toBeNull();
+
+    const first = await register();
+    const second = await register();
+    await expect(
+      database.query(
+        "UPDATE agent_submissions SET state='admitted' WHERE root_task_id=$1",
+        [first.task.root_task_id]
+      )
+    ).rejects.toMatchObject({ code: '23514' });
+    const attempts = await Promise.allSettled(
+      [first, second].map(entry => admit(entry.task.root_task_id))
+    );
+    const winner = [first, second][
+      attempts.findIndex(item => item.status === 'fulfilled')
+    ].task.root_task_id;
+    const loser = [first, second].find(
+      entry => entry.task.root_task_id !== winner
+    )!.task.root_task_id;
+    expect(attempts.filter(item => item.status === 'fulfilled')).toHaveLength(
+      1
+    );
+    expect(attempts.find(item => item.status === 'rejected')).toMatchObject({
+      reason: { code: 'AGENT_QUOTA_EXCEEDED' },
+    });
+    expect(await read(loser)).toMatchObject({
+      quota_state: 'none',
+      personal_quota_state: null,
+    });
+    await markSubmissionSubmitting(winner);
+    await confirmSubmission(winner, 'unknown');
+    expect(await read(winner)).toEqual({
+      quota_state: 'reserved',
+      personal_quota_state: 'reserved',
+      personal_quota_source: 'default',
+      personal_quota_limit_at_admission: 1,
+    });
+    await confirmSubmission(winner, 'accepted');
+    await confirmSubmission(winner, 'accepted');
+    await confirmSubmission(winner, 'finished');
+    expect(await read(winner)).toMatchObject({
+      quota_state: 'counted',
+      personal_quota_state: 'counted',
+    });
+    expect(
+      (
+        await database.query(
+          'SELECT used_count FROM group_app_permissions WHERE id=$1',
+          [permission]
+        )
+      ).rows[0].used_count
+    ).toBe(2);
+
+    const another = await register(1);
+    await admit(another.task.root_task_id, 1);
+    await rejectSubmission(another.task.root_task_id, 'TEST_NOT_DISPATCHED');
+    expect(await read(another.task.root_task_id)).toMatchObject({
+      quota_state: 'released',
+      personal_quota_state: 'released',
+    });
+
+    await database.query(
+      'INSERT INTO agent_personal_quota_overrides(service_instance_id,user_id,quota_limit) VALUES($1,$2,NULL)',
+      [application, actors[0]]
+    );
+    await admit(loser);
+    expect(await read(loser)).toMatchObject({
+      personal_quota_state: 'reserved',
+      personal_quota_source: 'override',
+      personal_quota_limit_at_admission: null,
+    });
+    await rejectSubmission(loser, 'TEST_NOT_DISPATCHED');
+  } finally {
+    await database.query('DELETE FROM agent_personal_quota_activation');
+    await database.query(
+      'DELETE FROM agent_personal_quota_overrides WHERE service_instance_id=$1',
+      [application]
+    );
+    await database.query(
+      'UPDATE service_instances SET personal_quota_limit=NULL WHERE id=$1',
+      [application]
+    );
+  }
+});
+
 it('does not let confirmed historical quota block permission revocation', async () => {
   const entry = await register();
   const taskId = entry.task.root_task_id;

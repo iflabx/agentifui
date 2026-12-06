@@ -12,6 +12,7 @@ import {
   toErrorResponse,
   toSuccessResponse,
 } from './helpers';
+import { handlePersonalQuotaAction } from './personal-quota-actions';
 import {
   type ApiActionResponse,
   type GroupMemberRow,
@@ -29,6 +30,8 @@ export async function handleGroupAdminAction(
   if (!LOCAL_GROUP_ADMIN_ACTIONS.has(action)) {
     return null;
   }
+  if (action.startsWith('personalQuota.'))
+    return handlePersonalQuotaAction(action, payload, client);
 
   if (action === 'groups.getGroups') {
     const rows = await queryRowsWithPgSystemContext<GroupRow>(
