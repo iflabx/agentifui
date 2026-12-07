@@ -336,6 +336,7 @@ export const ADMIN_ACTIONS = new Set([
   'users.revokeAllSessions',
   'audit.getRecent',
   'audit.getUsage',
+  'audit.getUsageDetail',
   'tasks.getRecent',
   'users.getUserList',
   'users.getUserStats',

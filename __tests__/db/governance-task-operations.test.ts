@@ -514,6 +514,14 @@ test('counts a no-run Dify acceptance and keeps an unlinked legacy run separate'
       { id: taskId, state: 'finished', quota_state: 'exempt', runs: [] },
     ],
   });
+  const detail = await call({ taskId }, actorToken, 'audit.getUsageDetail');
+  expect(detail.statusCode).toBe(200);
+  expect(detail.json().data).toMatchObject({
+    id: taskId,
+    submission_state: 'finished',
+    occupies_slot: false,
+    runs: [],
+  });
   const legacy = await createTask({
     interaction: 'accepted',
     linkedSubmission: false,
@@ -569,6 +577,68 @@ test('usage pagination retains identical and submillisecond creation times witho
   expect(
     new Set([...data.entries, ...tail.entries].map(entry => entry.id)).size
   ).toBe(28);
+});
+
+test('exact run lookup opens the root outside the audit period and distinguishes execution from saving', async () => {
+  const fixture = await createTask({ interaction: 'accepted' });
+  await fixtureDatabase().query(
+    "UPDATE backend_runs SET created_at=NOW()-interval '45 days' WHERE conversation_id=$1",
+    [fixture.conversationId]
+  );
+  await fixtureDatabase().query(
+    "UPDATE backend_runs SET persistence_status='failed' WHERE id=$1",
+    [fixture.resumeRunId]
+  );
+  await fixtureDatabase().query(
+    "UPDATE agent_submissions SET created_at=NOW()-interval '45 days' WHERE root_task_id=$1",
+    [fixture.taskId]
+  );
+  const before = await ledgerState(fixture);
+  const payload = { runId: fixture.resumeRunId };
+  const list = await call(payload, actorToken, 'audit.getUsage');
+  expect(list.statusCode).toBe(200);
+  expect(list.json().data.entries).toEqual([]);
+  const detail = await call(payload, actorToken, 'audit.getUsageDetail');
+  expect(detail.statusCode).toBe(200);
+  expect(detail.json().data).toMatchObject({
+    id: fixture.taskId,
+    state: 'success',
+    first_accepted_at: null,
+    runs: [
+      { id: fixture.rootRunId, execution: 'waiting', interaction: 'accepted' },
+      {
+        id: fixture.resumeRunId,
+        execution: 'success',
+        persistence: 'failed',
+        occupiesSlot: false,
+      },
+    ],
+  });
+  for (const marker of fixture.privateMarkers)
+    expect(detail.body).not.toContain(marker);
+  expect(
+    (await call(payload, ownerToken, 'audit.getUsageDetail')).statusCode
+  ).toBe(403);
+  expect(
+    (await call({ runId: randomUUID() }, actorToken, 'audit.getUsageDetail'))
+      .statusCode
+  ).toBe(404);
+  expect(
+    (
+      await call(
+        { taskId: fixture.taskId, ...payload },
+        actorToken,
+        'audit.getUsageDetail'
+      )
+    ).statusCode
+  ).toBe(400);
+  const refresh = await call(
+    { taskId: fixture.taskId },
+    actorToken,
+    'audit.getUsageDetail'
+  );
+  expect(refresh.json().data).toEqual(detail.json().data);
+  expect(await ledgerState(fixture)).toEqual(before);
 });
 
 test('backend-only resume falls back to root_run_id when no root submission exists', async () => {

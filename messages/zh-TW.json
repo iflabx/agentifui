@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "提交狀態",
+        "updatedAt": "最後記錄時間（UTC）",
+        "slot": "並行名額",
+        "held": "占用",
+        "free": "未占用",
+        "execution": "執行狀態",
+        "persistence": "儲存狀態",
+        "interaction": "確認狀態",
+        "pending": "待處理",
+        "saved": "已儲存",
+        "failed": "儲存失敗",
+        "expired": "已過期",
+        "exactRun": "精確執行 ID",
+        "locate": "定位執行",
+        "clear": "清除定位結果",
+        "notFound": "無法定位此執行，請檢查平台執行 ID 或重試。",
+        "refresh": "重新整理詳情",
+        "noRun": "此項未記錄關聯執行。",
+        "upstreamUnknown": "上游結果尚未確認。",
+        "resuming": "正在提交恢復請求。",
+        "waitingForInput": "等待人工確認。",
+        "errorList": "開啟錯誤清單",
+        "platformRealtime": "查看平台即時通道",
+        "noErrorLink": "沒有可確認的工作關聯錯誤連結。"
+      },
       "title": "使用與稽核",
       "usage": "執行明細",
       "changes": "設定變更",

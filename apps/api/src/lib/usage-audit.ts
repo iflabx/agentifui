@@ -33,7 +33,8 @@ function time(value: unknown) {
 
 export async function listUsageAudit(
   payload: Record<string, unknown>,
-  actorId: string
+  actorId: string,
+  lookup = false
 ) {
   const { userId, groupId, appId, backend, state, cursor, taskId, runId } =
     payload;
@@ -41,6 +42,8 @@ export async function listUsageAudit(
     if (value !== undefined && (typeof value !== 'string' || !UUID.test(value)))
       return toErrorResponse('Invalid usage audit filter', 400);
   }
+  if (lookup && (taskId === undefined) === (runId === undefined))
+    return toErrorResponse('Provide one task or run ID', 400);
   if (
     (backend !== undefined && backend !== 'dify' && backend !== 'langchain') ||
     (state !== undefined && (typeof state !== 'string' || !STATES.has(state)))
@@ -72,12 +75,13 @@ export async function listUsageAudit(
     `WITH authorized AS (
       SELECT id FROM profiles WHERE id=$1::uuid AND role='admin' AND status='active'
     ), period_runs AS (
-      SELECT r.id,r.root_run_id,r.user_id,r.service_instance_id,r.created_at,r.execution_status,b.backend_type
+      SELECT r.id,r.root_run_id,r.user_id,r.service_instance_id,r.created_at,r.updated_at,r.execution_status,b.backend_type
       FROM backend_runs r JOIN backend_conversations b ON b.conversation_id=r.conversation_id
       WHERE EXISTS (SELECT 1 FROM authorized)
         AND ($4::uuid IS NULL OR r.user_id=$4) AND ($6::uuid IS NULL OR r.service_instance_id=$6)
         AND ($7::text IS NULL OR b.backend_type=$7)
-        AND r.created_at >= $2::timestamptz AND r.created_at < $3::timestamptz
+        AND (CASE WHEN $14::boolean THEN r.id=$10
+          ELSE r.created_at >= $2::timestamptz AND r.created_at < $3::timestamptz END)
     ), period_run_counts AS (
       SELECT root_run_id,count(*)::int AS period_run_count FROM period_runs GROUP BY root_run_id
     ), candidate_roots AS (
@@ -90,7 +94,7 @@ export async function listUsageAudit(
         AND ($7::text IS NULL OR s.backend_type=$7) AND ($9::uuid IS NULL OR s.root_task_id=$9)
         AND ($5::uuid IS NULL OR COALESCE(s.quota_group_id_at_admission,gap.group_id)=$5)
         AND ($10::uuid IS NULL OR s.run_id=(SELECT root_run_id FROM backend_runs WHERE id=$10))
-        AND ((s.created_at >= $2 AND s.created_at < $3)
+        AND ($14 OR (s.created_at >= $2 AND s.created_at < $3)
           OR (s.first_accepted_at >= $2 AND s.first_accepted_at < $3) OR pr.period_run_count>0)
     ), last_runs AS (
       SELECT DISTINCT ON (r.root_run_id) r.root_run_id,r.execution_status
@@ -104,14 +108,16 @@ export async function listUsageAudit(
         s.quota_state,s.quota_limit_at_admission AS group_limit,
         s.quota_group_id_at_admission IS NOT NULL AS has_group_snapshot,
         s.personal_quota_state,s.personal_quota_source,s.personal_quota_limit_at_admission AS personal_limit,
-        s.period_run_count, s.run_id AS run_key
+        s.period_run_count, s.run_id AS run_key, s.updated_at,
+        CASE WHEN s.run_id IS NULL AND s.backend_type='dify'
+          THEN s.state IN ('admitted','submitting','accepted','unknown') END AS occupies_slot
       FROM candidate_roots s LEFT JOIN last_runs last_run ON last_run.root_run_id=s.run_id
     ), facts AS (
       SELECT * FROM selected_roots
       UNION ALL
       SELECT r.id,'legacy',r.user_id,r.service_instance_id,r.backend_type,r.execution_status,
         NULL::text,r.created_at,NULL::timestamptz,NULL::uuid,NULL::uuid,NULL::text,NULL::int,
-        false,NULL::text,NULL::text,NULL::int,1,r.id
+        false,NULL::text,NULL::text,NULL::int,1,r.id,r.updated_at,NULL::boolean
       FROM period_runs r WHERE NOT EXISTS (SELECT 1 FROM agent_submissions s WHERE s.run_id=r.root_run_id)
         AND $5::uuid IS NULL AND $9::uuid IS NULL AND ($10::uuid IS NULL OR r.id=$10)
     ), filtered AS (
@@ -125,7 +131,8 @@ export async function listUsageAudit(
     ), page_runs AS (
       SELECT page.id,page.kind, jsonb_agg(jsonb_build_object(
         'id',r.id,'kind',r.run_kind,'execution',r.execution_status,'persistence',r.persistence_status,
-        'interaction',i.status,'createdAt',r.created_at
+        'interaction',i.status,'createdAt',r.created_at,'updatedAt',r.updated_at,
+        'occupiesSlot',r.execution_status IN ('reserved','submitting','running','unknown')
       ) ORDER BY r.created_at,(r.run_kind='resume'),r.id) AS runs
       FROM page
       JOIN backend_runs r ON page.kind='root' AND page.run_key=r.root_run_id
@@ -133,7 +140,8 @@ export async function listUsageAudit(
       LEFT JOIN backend_run_interactions i ON i.origin_run_id=r.id
       GROUP BY page.id,page.kind
     )
-    SELECT (SELECT COALESCE(jsonb_agg((to_jsonb(page) - 'run_key') ||
+    SELECT (SELECT COALESCE(jsonb_agg((to_jsonb(page) - 'run_key' -
+      CASE WHEN $14 THEN ARRAY['period_run_count']::text[] ELSE ARRAY[]::text[] END) ||
       jsonb_build_object('cursor_at',to_char(page.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
         'runs',COALESCE(page_runs.runs,'[]'::jsonb))
       ORDER BY page.created_at DESC,page.id DESC,page.kind DESC),'[]'::jsonb)
@@ -159,11 +167,16 @@ export async function listUsageAudit(
       after?.at ?? null,
       after?.id ?? null,
       after?.kind ?? null,
+      lookup,
     ],
     { statementTimeoutMs: 7000 }
   );
   if (rows.length === 0) return toErrorResponse('Admin required', 403);
   const { entries, counts } = rows[0];
+  if (lookup)
+    return entries[0]
+      ? toSuccessResponse(entries[0])
+      : toErrorResponse('Task or run not found', 404);
   return toSuccessResponse({
     period: { from, to },
     entries: entries.slice(0, 25),

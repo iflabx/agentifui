@@ -328,6 +328,12 @@ export const internalDataRoutes: FastifyPluginAsync<
         localHandled = await listTaskOperations(payload || {}, actorUserId!);
       } else if (action === 'audit.getUsage') {
         localHandled = await listUsageAudit(payload || {}, actorUserId!);
+      } else if (action === 'audit.getUsageDetail') {
+        localHandled = await listUsageAudit(
+          { taskId: payload?.taskId, runId: payload?.runId },
+          actorUserId!,
+          true
+        );
       } else if (isAuditedAdminAction(action, payload)) {
         let revoked: RevokedLoginSession[] = [];
         localHandled = await runAuditedAdminMutation(
