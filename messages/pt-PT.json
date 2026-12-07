@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "Quota: {before} → {after}",
+      "blocking": {
+        "label": "Motivo do bloqueio",
+        "AGENT_QUOTA_EXCEEDED": "Quota esgotada.",
+        "AGENT_CONCURRENCY_LIMIT": "Limite de concorrência atingido.",
+        "CONTENT_MODERATION_BLOCKED": "Entrada bloqueada pela moderação.",
+        "CONTENT_MODERATION_UNAVAILABLE": "Moderação de entradas indisponível.",
+        "AGENT_NOT_DISPATCHED": "Não enviado ao serviço a montante."
+      },
       "advancedFilters": "Filtros avançados",
       "locateHint": "A pesquisa por ID de execução não está limitada ao período do relatório.",
       "application": "Aplicação",

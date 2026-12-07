@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "Quota: {before} → {after}",
+      "blocking": {
+        "label": "Blocking reason",
+        "AGENT_QUOTA_EXCEEDED": "Quota exhausted.",
+        "AGENT_CONCURRENCY_LIMIT": "Concurrency limit reached.",
+        "CONTENT_MODERATION_BLOCKED": "Blocked by input moderation.",
+        "CONTENT_MODERATION_UNAVAILABLE": "Input moderation unavailable.",
+        "AGENT_NOT_DISPATCHED": "Not sent to the upstream service."
+      },
       "advancedFilters": "Advanced filters",
       "locateHint": "Run lookup ignores the reporting period.",
       "application": "Application",

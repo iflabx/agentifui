@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "配额：{before} → {after}",
+      "blocking": {
+        "label": "阻断原因",
+        "AGENT_QUOTA_EXCEEDED": "配额已用尽。",
+        "AGENT_CONCURRENCY_LIMIT": "已达到并发上限。",
+        "CONTENT_MODERATION_BLOCKED": "输入被内容审核拦截。",
+        "CONTENT_MODERATION_UNAVAILABLE": "内容审核不可用。",
+        "AGENT_NOT_DISPATCHED": "未向上游服务派发。"
+      },
       "advancedFilters": "高级筛选",
       "locateHint": "定位运行不受日期范围限制。",
       "application": "应用",

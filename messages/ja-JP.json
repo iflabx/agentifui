@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "割当量：{before} → {after}",
+      "blocking": {
+        "label": "ブロック理由",
+        "AGENT_QUOTA_EXCEEDED": "割当量を使い切りました。",
+        "AGENT_CONCURRENCY_LIMIT": "並行実行の上限に達しました。",
+        "CONTENT_MODERATION_BLOCKED": "入力がコンテンツ審査で拒否されました。",
+        "CONTENT_MODERATION_UNAVAILABLE": "コンテンツ審査を利用できません。",
+        "AGENT_NOT_DISPATCHED": "上流サービスには送信されていません。"
+      },
       "advancedFilters": "詳細フィルター",
       "locateHint": "実行 ID 検索は集計期間に制限されません。",
       "application": "アプリ",

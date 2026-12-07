@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "Kontingent: {before} → {after}",
+      "blocking": {
+        "label": "Blockierungsgrund",
+        "AGENT_QUOTA_EXCEEDED": "Kontingent ausgeschöpft.",
+        "AGENT_CONCURRENCY_LIMIT": "Parallelitätsgrenze erreicht.",
+        "CONTENT_MODERATION_BLOCKED": "Eingabe durch die Moderation blockiert.",
+        "CONTENT_MODERATION_UNAVAILABLE": "Eingabemoderation nicht verfügbar.",
+        "AGENT_NOT_DISPATCHED": "Nicht an den Upstream-Dienst gesendet."
+      },
       "advancedFilters": "Erweiterte Filter",
       "locateHint": "Die Suche nach Ausführungen ist unabhängig vom Berichtszeitraum.",
       "application": "Anwendung",

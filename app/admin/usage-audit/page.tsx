@@ -61,6 +61,51 @@ function utcDate(value: string | undefined) {
   return value ? new Date(`${value}Z`).toISOString() : undefined;
 }
 
+function readQuotaChange(event: ManagementAuditEvent) {
+  const group = event.action === 'groups.setGroupAppPermission';
+  if (
+    event.outcome !== 'committed' ||
+    (!group &&
+      event.action !== 'personalQuota.setDefault' &&
+      event.action !== 'personalQuota.setOverride')
+  )
+    return null;
+
+  function read(snapshot: unknown) {
+    if (!Array.isArray(snapshot) || snapshot.length > 1) return undefined;
+    if (snapshot.length === 0) return 'notRecorded';
+    const row: unknown = snapshot[0];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return undefined;
+    const data = row as Record<string, unknown>;
+    const limit = group ? data.usage_quota : data.quota_limit;
+    if (limit === null) {
+      if (group || data.mode === 'unlimited') return 'unlimited';
+      if (
+        data.mode === 'inherit' &&
+        event.action === 'personalQuota.setOverride'
+      )
+        return 'inherit';
+    }
+    if (
+      typeof limit === 'number' &&
+      Number.isSafeInteger(limit) &&
+      limit >= 0 &&
+      (group || data.mode === 'limit')
+    )
+      return limit;
+    return undefined;
+  }
+
+  const before = read(event.changes?.before);
+  const after = read(event.changes?.after);
+  return before !== undefined &&
+    after !== undefined &&
+    after !== 'notRecorded' &&
+    before !== after
+    ? { before, after }
+    : null;
+}
+
 function AuditStatus({ state, label }: { state: string; label: string }) {
   return (
     <span
@@ -234,6 +279,12 @@ function UsageRow({
             <Definition label={t('detail.submission')}>
               {value(entry.submission_state)}
             </Definition>
+            {entry.blocking_reason &&
+              t.has(`blocking.${entry.blocking_reason}`) && (
+                <Definition label={t('blocking.label')}>
+                  {t(`blocking.${entry.blocking_reason}`)}
+                </Definition>
+              )}
             <Definition label={t('detail.updatedAt')}>
               {date(entry.updated_at)}
             </Definition>
@@ -353,12 +404,30 @@ function UsageRow({
 
 function ManagementChanges() {
   const t = useTranslations('governance.usageAudit');
+  const personalQuotaT = useTranslations('governance.personalQuota');
   const format = useFormatter();
   const [events, setEvents] = useState<ManagementAuditEvent[]>([]);
   const [operationId, setOperationId] = useState<string>();
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  function quotaChangeLabel(event: ManagementAuditEvent) {
+    const change = readQuotaChange(event);
+    if (!change) return null;
+    const label = (value: string | number) =>
+      typeof value === 'number'
+        ? format.number(value)
+        : value === 'notRecorded'
+          ? t('notRecorded')
+          : value === 'inherit'
+            ? personalQuotaT('inherit')
+            : t('values.unlimited');
+    return t('quotaChange', {
+      before: label(change.before),
+      after: label(change.after),
+    });
+  }
 
   async function load(id?: string, last?: ManagementAuditEvent) {
     setLoading(true);
@@ -464,6 +533,14 @@ function ManagementChanges() {
                   </td>
                   <td className="min-w-36 px-4 py-3 align-top font-medium wrap-anywhere">
                     {event.action}
+                    <div
+                      className={cn(
+                        'mt-1 text-xs font-normal empty:hidden',
+                        mutedClass
+                      )}
+                    >
+                      {quotaChangeLabel(event)}
+                    </div>
                   </td>
                   <td className="px-4 py-3 align-top">
                     <AuditStatus

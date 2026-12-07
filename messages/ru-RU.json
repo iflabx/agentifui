@@ -1,6 +1,15 @@
 {
   "governance": {
     "usageAudit": {
+      "quotaChange": "Квота: {before} → {after}",
+      "blocking": {
+        "label": "Причина блокировки",
+        "AGENT_QUOTA_EXCEEDED": "Квота исчерпана.",
+        "AGENT_CONCURRENCY_LIMIT": "Достигнут лимит параллельных запусков.",
+        "CONTENT_MODERATION_BLOCKED": "Ввод заблокирован модерацией.",
+        "CONTENT_MODERATION_UNAVAILABLE": "Модерация ввода недоступна.",
+        "AGENT_NOT_DISPATCHED": "Запрос не отправлен поставщику."
+      },
       "advancedFilters": "Расширенные фильтры",
       "locateHint": "Поиск по ID запуска не ограничен периодом отчёта.",
       "application": "Приложение",
