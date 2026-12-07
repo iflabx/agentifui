@@ -335,6 +335,7 @@ export const ADMIN_ACTIONS = new Set([
   'personalQuota.setOverride',
   'users.revokeAllSessions',
   'audit.getRecent',
+  'audit.getUsage',
   'tasks.getRecent',
   'users.getUserList',
   'users.getUserStats',
