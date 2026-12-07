@@ -281,13 +281,21 @@ an error with a retry action rather than treating unknown access as disabled.
 Disabling an application/provider prevents new use, but
 does not promise cancellation of a task already dispatched to the backend.
 
-Group allowance, when configured, and concurrent-run admission are different
-limits. The current group-permission list exposes access toggles, not a complete
-quota-management console. Do not assume a visible toggle creates a finite quota
-or resets usage. Server admission settings and quota semantics are documented in
-[generation governance](AGENT-GOVERNANCE.md). Unknown or pending work can retain
-capacity and prevent protected edits; do not reset counters or delete task rows
-to bypass it.
+For an enabled group grant, use **Configure quota** to set a cumulative run
+limit or mark it unlimited. The row shows used, reserved and remaining runs
+when available. An access toggle does not set a quota or reset usage.
+
+Set the default per-person limit in **Application Permissions** and the
+exception for a selected user and application in **User Management**. A user
+can inherit the default, have a fixed limit, or be explicitly unlimited.
+Personal and group limits apply independently; neither grants access or resets
+usage. If the personal editor reports that metering is inactive, follow the
+[deployment activation procedure](AGENT-GOVERNANCE.md#enable-personal-quota-metering).
+
+Use **Usage and audit > Configuration changes** to check recorded quota
+changes. A known rejection reason can be read in the task details; missing
+evidence is not inferred. Concurrent-run admission is separate from quota.
+Unknown or pending work can retain capacity and prevent protected edits.
 
 ## 5. Users And Authentication
 

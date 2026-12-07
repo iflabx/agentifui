@@ -99,6 +99,39 @@ workflow generation aliases pass through this gate. Platform rejection consumes
 no usage. Client-driven `groups.incrementAppUsage` now returns 409; only the
 server acceptance path increments usage, preventing duplicate client charging.
 
+## Enable Personal Quota Metering
+
+Apply `20261206120000_preserve_agent_submission_history.sql` and
+`20261206150000_add_personal_agent_quota.sql` through the normal migration
+process. These migrations do not activate personal metering. A database without
+an activation row still enforces group quotas, but personal quota changes
+return 409 until metering is active.
+
+1. Before activation, deploy the matching application version and drain all
+   older processes that admit or confirm generation, including background
+   workers. Verify that no older writer can resume traffic.
+2. Using a privileged migration connection to the intended database (never the
+   runtime identity), establish the one-time start and verify the stored value:
+
+   ```sql
+   INSERT INTO agent_personal_quota_activation (started_at)
+   VALUES (clock_timestamp())
+   ON CONFLICT (singleton) DO NOTHING;
+
+   SELECT started_at FROM agent_personal_quota_activation WHERE singleton;
+   ```
+
+3. Confirm the start time is visible in the quota editor. Use a test group,
+   application and ordinary account to verify one accepted generation counts
+   once in each applicable scope. Registrations from before the start are not
+   charged retroactively. Do not move or delete the activation row.
+
+After activation, roll back only to a version that still enforces both quota
+scopes. If returning to an incompatible version is unavoidable, freeze new
+admissions and keep a compatible writer available for in-flight work. Retain
+the schema, activation time and reservations; do not resume admissions on an
+incompatible writer or reset usage to restore service.
+
 ## Task State And Counting
 
 | State      | Quota                                | Computing slot / replay                     |
@@ -112,9 +145,10 @@ server acceptance path increments usage, preventing duplicate client charging.
 | unknown    | reserved or already counted          | Slot retained; never auto-release/resend    |
 
 Admission locks the user and app across replicas, rechecks active identity,
-current visibility/backend/target and group quota, and reserves atomically.
-`used_count + pending reservations` must stay within a finite quota. Confirmation
-increments `used_count` once, atomically with marking the task counted. Existing
+current visibility/backend/target and both applicable quota scopes, and reserves
+atomically. Used plus reserved must stay within each finite limit. An accepted
+root counts once per applicable scope; personal and group counts do not add
+up to two uses. Existing
 active LangChain runs and active Dify tasks share computing limits without
 counting a LangChain task twice. Existing per-user/per-app admission settings
 apply to both. Saving/retrying history never constitutes a second generation.
@@ -162,8 +196,10 @@ attempt requires diagnosis; there is no generic automatic recovery worker. See
 the [human-input boundary](AGUI-INTEGRATION.md#human-input-product-boundary)
 for response replay and failure states.
 
-Deleting a resolved quota permission nulls its historical task association;
-completed counted history does not permanently block group deletion.
+Removing a permission referenced by a historical submission retires the
+permission while its group and application still exist. A legitimate group
+deletion may remove the live association; recorded admission snapshots remain
+available where the submission is retained.
 Reserved quota and counted quota with unresolved tasks cannot lose their
 permission row, be repointed, or have usage reset. Disabling a permission
 revokes access immediately without deleting its usage history. Active/unknown task
