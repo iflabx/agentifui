@@ -6,6 +6,7 @@ import {
   Bell,
   Bug,
   Building2,
+  ClipboardList,
   Key,
   KeyRound,
   ShieldCheck,
@@ -114,6 +115,12 @@ export default function AdminPage() {
       description: tLayout('menuItems.permissions.description'),
       icon: ShieldCheck,
       href: '/admin/permissions',
+    },
+    {
+      title: tLayout('menuItems.usageAudit.text'),
+      description: tLayout('menuItems.usageAudit.description'),
+      icon: ClipboardList,
+      href: '/admin/usage-audit',
     },
     {
       title: tLayout('menuItems.errors.text'),

@@ -8,6 +8,7 @@ import {
   Bug,
   Building2,
   ChevronRight,
+  ClipboardList,
   Key,
   KeyRound,
   ShieldCheck,
@@ -87,6 +88,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: t('menuItems.permissions.description'),
     },
     {
+      text: t('menuItems.usageAudit.text'),
+      icon: ClipboardList,
+      href: '/admin/usage-audit',
+      description: t('menuItems.usageAudit.description'),
+    },
+    {
       text: t('menuItems.errors.text'),
       icon: Bug,
       href: '/admin/errors',
@@ -95,7 +102,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   ];
 
   const getBreadcrumbs = () => {
-    const currentItem = menuItems.find(item => pathname.startsWith(item.href));
+    const currentItem = menuItems.find(
+      item =>
+        pathname === item.href ||
+        (pathname.startsWith(`${item.href}/`) && item.href !== '/admin')
+    );
     return [
       { text: t('breadcrumbRoot'), href: '/admin' },
       ...(currentItem && currentItem.href !== '/admin'
