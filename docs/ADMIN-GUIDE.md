@@ -468,6 +468,20 @@ content lives outside the source checkout and must survive upgrades.
 
 ### Error And Realtime Views
 
+Start in **Usage and audit → Execution history** (`/admin/usage-audit`) for
+a specific task. Expand a row or use **Locate run** with a platform run ID,
+including runs outside the selected reporting period. Review submission,
+execution, and saving separately. A successful run may still have a failed
+save. The first confirmation is a platform timestamp, not a measure of
+upstream duration. Personal and group records show separate quota outcomes
+at admission, not current balances. Refreshing details only reads platform
+records; it does not contact the Agent, retry a task, or change its quota.
+
+If you need broader context, open the error list or the **platform** realtime
+view from the task. Neither is evidence that a particular error or
+notification belongs to that task. The details do not expose request or
+response content.
+
 Open `/admin/errors` for errors last seen in the past 24 hours and a recent
 error list. The occurrence card sums the lifetime counts of those error
 fingerprints; it is not a count of events that happened within the last 24
@@ -493,8 +507,10 @@ application/provider deletion that can remove grants or keys. Routing edits cove
 Provider address, type, authentication, enabled/default status and application
 backend binding. The audit includes changed field names, not raw URLs, assistant
 identifiers or configuration values. New Provider/application creation, ordinary
-description-only edits and SSO changes are not covered. There is no complete
-audit dashboard or claim of database-administrator tamper resistance.
+description-only edits and SSO changes are not covered. **Usage and audit →
+Configuration changes** shows existing events and supports operation ID
+lookup. Coverage is not exhaustive and does not prevent database administrators
+from modifying the audit storage.
 
 Covered business writes and their safe before/after summaries share one
 transaction. Audit failure rolls back those writes. Summaries contain IDs,

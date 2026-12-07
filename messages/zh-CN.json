@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "提交状态",
+        "updatedAt": "最后记录时间（UTC）",
+        "slot": "并发槽",
+        "held": "占用",
+        "free": "未占用",
+        "execution": "执行状态",
+        "persistence": "保存状态",
+        "interaction": "确认状态",
+        "pending": "待处理",
+        "saved": "已保存",
+        "failed": "保存失败",
+        "expired": "已过期",
+        "exactRun": "精确运行 ID",
+        "locate": "定位运行",
+        "clear": "清除定位结果",
+        "notFound": "无法定位该运行，请检查平台运行 ID 或重试。",
+        "refresh": "刷新详情",
+        "noRun": "此任务未记录关联运行。",
+        "upstreamUnknown": "上游结果尚未确认。",
+        "resuming": "正在提交恢复请求。",
+        "waitingForInput": "等待人工确认。",
+        "errorList": "打开错误列表",
+        "platformRealtime": "查看平台实时通道",
+        "noErrorLink": "没有可确认的任务关联错误链接。"
+      },
       "title": "使用与审计",
       "usage": "执行明细",
       "changes": "配置变更",

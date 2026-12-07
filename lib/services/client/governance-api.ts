@@ -61,6 +61,8 @@ export interface UsageAuditRun {
   persistence: string;
   interaction: string | null;
   createdAt: string;
+  updatedAt: string;
+  occupiesSlot: boolean;
 }
 
 export interface UsageAuditEntry {
@@ -68,6 +70,7 @@ export interface UsageAuditEntry {
   kind: 'root' | 'legacy';
   backend_type: 'dify' | 'langchain';
   state: string;
+  submission_state: string | null;
   user_id: string;
   user_name: string | null;
   service_instance_id: string;
@@ -81,6 +84,8 @@ export interface UsageAuditEntry {
   personal_quota_source: 'default' | 'override' | null;
   personal_limit: number | null;
   created_at: string;
+  updated_at: string;
+  occupies_slot: boolean | null;
   first_accepted_at: string | null;
   cursor_at: string;
   submission_id: string | null;
@@ -115,6 +120,16 @@ export function getUsageAudit(
   } = {}
 ) {
   return callInternalDataAction<UsageAuditPage>('audit.getUsage', payload);
+}
+
+export type UsageDetailSelector =
+  { taskId: string; runId?: never } | { runId: string; taskId?: never };
+
+export function getUsageAuditDetail(selector: UsageDetailSelector) {
+  return callInternalDataAction<UsageAuditEntry>(
+    'audit.getUsageDetail',
+    selector
+  );
 }
 
 export function getManagementAudit(

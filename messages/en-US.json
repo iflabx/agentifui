@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "Submission status",
+        "updatedAt": "Last recorded update (UTC)",
+        "slot": "Concurrency slot",
+        "held": "Held",
+        "free": "Not held",
+        "execution": "Execution status",
+        "persistence": "Save status",
+        "interaction": "Input status",
+        "pending": "Pending",
+        "saved": "Saved",
+        "failed": "Save failed",
+        "expired": "Expired",
+        "exactRun": "Exact run ID",
+        "locate": "Locate run",
+        "clear": "Clear located run",
+        "notFound": "Unable to locate this run. Check the platform run ID or try again.",
+        "refresh": "Refresh details",
+        "noRun": "No run is recorded for this submission.",
+        "upstreamUnknown": "The upstream outcome is not confirmed.",
+        "resuming": "Resume is being submitted.",
+        "waitingForInput": "Waiting for human input.",
+        "errorList": "Open error list",
+        "platformRealtime": "View platform realtime channels",
+        "noErrorLink": "No task-specific error link is available."
+      },
       "title": "Usage and audit",
       "usage": "Execution history",
       "changes": "Configuration changes",

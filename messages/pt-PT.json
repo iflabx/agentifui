@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "Estado da submissão",
+        "updatedAt": "Última atualização registada (UTC)",
+        "slot": "Vaga de concorrência",
+        "held": "Ocupada",
+        "free": "Livre",
+        "execution": "Estado da execução",
+        "persistence": "Estado da gravação",
+        "interaction": "Estado da entrada",
+        "pending": "Pendente",
+        "saved": "Guardado",
+        "failed": "Falha ao guardar",
+        "expired": "Expirado",
+        "exactRun": "ID exato da execução",
+        "locate": "Localizar execução",
+        "clear": "Limpar resultado",
+        "notFound": "Não foi possível localizar a execução. Verifique o ID da plataforma ou tente novamente.",
+        "refresh": "Atualizar detalhes",
+        "noRun": "Não há execução registada para esta submissão.",
+        "upstreamUnknown": "O resultado do fornecedor não está confirmado.",
+        "resuming": "A enviar o pedido de retoma.",
+        "waitingForInput": "A aguardar intervenção humana.",
+        "errorList": "Abrir lista de erros",
+        "platformRealtime": "Canais em tempo real da plataforma",
+        "noErrorLink": "Não há ligação de erro confirmada para esta tarefa."
+      },
       "title": "Utilização e auditoria",
       "usage": "Histórico de execuções",
       "changes": "Alterações de configuração",

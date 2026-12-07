@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "Stato dell’invio",
+        "updatedAt": "Ultimo aggiornamento registrato (UTC)",
+        "slot": "Slot di concorrenza",
+        "held": "Occupato",
+        "free": "Libero",
+        "execution": "Stato dell’esecuzione",
+        "persistence": "Stato del salvataggio",
+        "interaction": "Stato dell’input",
+        "pending": "In attesa",
+        "saved": "Salvato",
+        "failed": "Salvataggio non riuscito",
+        "expired": "Scaduto",
+        "exactRun": "ID esatto dell’esecuzione",
+        "locate": "Trova esecuzione",
+        "clear": "Cancella risultato",
+        "notFound": "Impossibile trovare l’esecuzione. Verifica l’ID della piattaforma o riprova.",
+        "refresh": "Aggiorna dettagli",
+        "noRun": "Nessuna esecuzione registrata per questo invio.",
+        "upstreamUnknown": "Il risultato del fornitore non è confermato.",
+        "resuming": "Invio della richiesta di ripresa.",
+        "waitingForInput": "In attesa di intervento umano.",
+        "errorList": "Apri elenco errori",
+        "platformRealtime": "Canali in tempo reale della piattaforma",
+        "noErrorLink": "Nessun link di errore confermato per questa attività."
+      },
       "title": "Utilizzo e audit",
       "usage": "Cronologia delle esecuzioni",
       "changes": "Modifiche di configurazione",

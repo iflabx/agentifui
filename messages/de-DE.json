@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "Anfragestatus",
+        "updatedAt": "Zuletzt erfasst (UTC)",
+        "slot": "Parallelitätsplatz",
+        "held": "Belegt",
+        "free": "Nicht belegt",
+        "execution": "Ausführungsstatus",
+        "persistence": "Speicherstatus",
+        "interaction": "Eingabestatus",
+        "pending": "Ausstehend",
+        "saved": "Gespeichert",
+        "failed": "Speichern fehlgeschlagen",
+        "expired": "Abgelaufen",
+        "exactRun": "Exakte Ausführungs-ID",
+        "locate": "Ausführung suchen",
+        "clear": "Suchergebnis entfernen",
+        "notFound": "Ausführung nicht gefunden. Plattform-ID prüfen oder erneut versuchen.",
+        "refresh": "Details aktualisieren",
+        "noRun": "Für diese Anfrage ist keine Ausführung erfasst.",
+        "upstreamUnknown": "Das Upstream-Ergebnis ist nicht bestätigt.",
+        "resuming": "Die Fortsetzung wird angefragt.",
+        "waitingForInput": "Wartet auf menschliche Eingabe.",
+        "errorList": "Fehlerliste öffnen",
+        "platformRealtime": "Echtzeitkanäle der Plattform",
+        "noErrorLink": "Kein bestätigter Fehlerlink für diese Aufgabe."
+      },
       "title": "Nutzung und Audit",
       "usage": "Ausführungsverlauf",
       "changes": "Konfigurationsänderungen",

@@ -1,6 +1,32 @@
 {
   "governance": {
     "usageAudit": {
+      "detail": {
+        "submission": "送信状態",
+        "updatedAt": "最終記録時刻（UTC）",
+        "slot": "並行実行枠",
+        "held": "使用中",
+        "free": "未使用",
+        "execution": "実行状態",
+        "persistence": "保存状態",
+        "interaction": "入力状態",
+        "pending": "保留中",
+        "saved": "保存済み",
+        "failed": "保存失敗",
+        "expired": "期限切れ",
+        "exactRun": "正確な実行 ID",
+        "locate": "実行を検索",
+        "clear": "検索結果を消去",
+        "notFound": "実行を特定できません。プラットフォームの実行 ID を確認するか、再試行してください。",
+        "refresh": "詳細を更新",
+        "noRun": "この送信には実行記録がありません。",
+        "upstreamUnknown": "上流の結果は未確認です。",
+        "resuming": "再開を送信中です。",
+        "waitingForInput": "人による入力を待っています。",
+        "errorList": "エラー一覧を開く",
+        "platformRealtime": "プラットフォームのリアルタイムチャネル",
+        "noErrorLink": "タスクに関連付けられるエラーリンクはありません。"
+      },
       "title": "利用と監査",
       "usage": "実行履歴",
       "changes": "設定変更",

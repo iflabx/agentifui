@@ -6,6 +6,7 @@ import {
   USAGE_STATES,
   getManagementAudit,
   getUsageAudit,
+  getUsageAuditDetail,
 } from '@lib/services/client/governance-api';
 import type {
   ManagementAuditEvent,
@@ -18,6 +19,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { useFormatter, useTranslations } from 'next-intl';
+import Link from 'next/link';
 
 const idFields = ['userId', 'groupId', 'appId', 'runId'] as const;
 const dateFields = ['from', 'to'] as const;
@@ -54,9 +56,19 @@ function Definition({
   );
 }
 
-function UsageRow({ entry }: { entry: UsageAuditEntry }) {
+function UsageRow({
+  entry: initialEntry,
+  selectedRun,
+}: {
+  entry: UsageAuditEntry;
+  selectedRun?: string;
+}) {
   const t = useTranslations('governance.usageAudit');
   const format = useFormatter();
+  const [freshEntry, setFreshEntry] = useState<UsageAuditEntry>();
+  const entry = freshEntry ?? initialEntry;
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
   const date = (value: string | null) =>
     value
       ? format.dateTime(new Date(value), {
@@ -75,10 +87,25 @@ function UsageRow({ entry }: { entry: UsageAuditEntry }) {
     status && t.has(`values.${status}`)
       ? t(`values.${status}`)
       : t('notRecorded');
+  const detailValue = (status: string | null) =>
+    status && t.has(`detail.${status}`) ? t(`detail.${status}`) : value(status);
+  const slot = (held: boolean | null) =>
+    held === null ? t('notRecorded') : t(held ? 'detail.held' : 'detail.free');
+
+  async function refresh() {
+    setRefreshing(true);
+    setRefreshError(false);
+    const response = await getUsageAuditDetail(
+      entry.kind === 'root' ? { taskId: entry.id } : { runId: entry.id }
+    );
+    if (response.success) setFreshEntry(response.data);
+    else setRefreshError(true);
+    setRefreshing(false);
+  }
 
   return (
     <li className="rounded-lg border">
-      <details>
+      <details open={selectedRun ? true : undefined}>
         <summary className="cursor-pointer px-4 py-3 text-sm">
           <span className="ml-2 font-medium">
             {entry.app_name || entry.service_instance_id}
@@ -115,6 +142,17 @@ function UsageRow({ entry }: { entry: UsageAuditEntry }) {
             <Definition label={t('acceptedAt')}>
               {date(entry.first_accepted_at)}
             </Definition>
+            <Definition label={t('detail.submission')}>
+              {value(entry.submission_state)}
+            </Definition>
+            <Definition label={t('detail.updatedAt')}>
+              {date(entry.updated_at)}
+            </Definition>
+            {entry.runs.length === 0 && (
+              <Definition label={t('detail.slot')}>
+                {slot(entry.occupies_slot)}
+              </Definition>
+            )}
             <Definition label={t('groupQuota')}>
               {value(entry.quota_state)} ·{' '}
               {entry.has_group_snapshot
@@ -130,16 +168,86 @@ function UsageRow({ entry }: { entry: UsageAuditEntry }) {
           {entry.runs.length > 0 && (
             <ul className="divide-y border-t" aria-label={t('runs')}>
               {entry.runs.map(run => (
-                <li key={run.id} className="py-2">
+                <li
+                  key={run.id}
+                  aria-current={run.id === selectedRun ? 'true' : undefined}
+                  className={
+                    run.id === selectedRun
+                      ? 'bg-muted rounded-md px-3 py-2'
+                      : 'py-2'
+                  }
+                >
                   <span className="font-mono text-xs break-all">{run.id}</span>
                   <p className="text-muted-foreground">
-                    {value(run.kind)} · {value(run.execution)} ·{' '}
-                    {date(run.createdAt)}
+                    {value(run.kind)} · {date(run.createdAt)}
                   </p>
+                  <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Definition label={t('detail.execution')}>
+                      {value(run.execution)}
+                    </Definition>
+                    <Definition label={t('detail.persistence')}>
+                      {detailValue(run.persistence)}
+                    </Definition>
+                    <Definition label={t('detail.interaction')}>
+                      {detailValue(run.interaction)}
+                    </Definition>
+                    <Definition label={t('detail.slot')}>
+                      {slot(run.occupiesSlot)}
+                    </Definition>
+                    <Definition label={t('detail.updatedAt')}>
+                      {date(run.updatedAt)}
+                    </Definition>
+                  </dl>
+                  {run.execution === 'unknown' ||
+                  run.interaction === 'unknown' ? (
+                    <p className="text-muted-foreground mt-2">
+                      {t('detail.upstreamUnknown')}
+                    </p>
+                  ) : run.interaction === 'submitting' ? (
+                    <p className="text-muted-foreground mt-2">
+                      {t('detail.resuming')}
+                    </p>
+                  ) : run.execution === 'waiting' &&
+                    (!run.interaction || run.interaction === 'pending') ? (
+                    <p className="text-muted-foreground mt-2">
+                      {t('detail.waitingForInput')}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
+          {entry.runs.length === 0 && (
+            <p className="text-muted-foreground">
+              {t(
+                entry.state === 'unknown'
+                  ? 'detail.upstreamUnknown'
+                  : 'detail.noRun'
+              )}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              {t(refreshing ? 'loading' : 'detail.refresh')}
+            </Button>
+            <Link href="/admin/errors" className="underline underline-offset-4">
+              {t('detail.errorList')}
+            </Link>
+            <Link
+              href="/admin/realtime"
+              className="underline underline-offset-4"
+            >
+              {t('detail.platformRealtime')}
+            </Link>
+          </div>
+          <p className="text-muted-foreground">{t('detail.noErrorLink')}</p>
+          {refreshError && <p role="alert">{t('error')}</p>}
         </div>
       </details>
     </li>
@@ -265,6 +373,26 @@ export default function UsageAudit() {
   const [result, setResult] = useState<UsageAuditPage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [located, setLocated] = useState<{
+    entry: UsageAuditEntry;
+    runId: string;
+  }>();
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState(false);
+
+  async function locateRun(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const runId = readField(new FormData(event.currentTarget), 'exactRun');
+    if (!runId) return;
+    setLocating(true);
+    setLocated(undefined);
+    setLocateError(false);
+    const response = await getUsageAuditDetail({ runId });
+    if (response.success)
+      setLocated({ entry: response.data, runId: runId.toLowerCase() });
+    else setLocateError(true);
+    setLocating(false);
+  }
 
   async function load(query: UsageAuditFilters, last?: UsageAuditEntry) {
     setLoading(true);
@@ -341,6 +469,34 @@ export default function UsageAudit() {
         </Button>
       </div>
       <section className="space-y-4" hidden={view !== 'usage'}>
+        <form onSubmit={locateRun} className="flex flex-wrap items-end gap-2">
+          <label className="w-full space-y-1 text-sm sm:max-w-sm">
+            <span>{t('detail.exactRun')}</span>
+            <Input name="exactRun" maxLength={36} required />
+          </label>
+          <Button type="submit" variant="outline" disabled={locating}>
+            {t(locating ? 'loading' : 'detail.locate')}
+          </Button>
+          {located && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setLocated(undefined)}
+            >
+              {t('detail.clear')}
+            </Button>
+          )}
+        </form>
+        {locateError && <p role="alert">{t('detail.notFound')}</p>}
+        {located && (
+          <ul>
+            <UsageRow
+              key={located.runId}
+              entry={located.entry}
+              selectedRun={located.runId}
+            />
+          </ul>
+        )}
         <form
           onSubmit={submit}
           className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -412,7 +568,11 @@ export default function UsageAudit() {
             </dl>
             <ul className="space-y-2">
               {result.entries.map(entry => (
-                <UsageRow key={`${entry.kind}:${entry.id}`} entry={entry} />
+                <UsageRow
+                  key={`${entry.kind}:${entry.id}:${result.period.to}`}
+                  entry={entry}
+                  selectedRun={filters.runId?.toLowerCase()}
+                />
               ))}
             </ul>
             {result.entries.length === 0 && (
