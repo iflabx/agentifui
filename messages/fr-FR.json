@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "Filtres avancés",
+      "locateHint": "La recherche par ID d’exécution est indépendante de la période du rapport.",
+      "application": "Application",
+      "user": "Utilisateur",
+      "action": "Action",
       "detail": {
         "submission": "État de la soumission",
         "updatedAt": "Dernière mise à jour enregistrée (UTC)",

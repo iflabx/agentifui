@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "進階篩選",
+      "locateHint": "定位執行不受日期範圍限制。",
+      "application": "應用程式",
+      "user": "使用者",
+      "action": "操作",
       "detail": {
         "submission": "提交狀態",
         "updatedAt": "最後記錄時間（UTC）",

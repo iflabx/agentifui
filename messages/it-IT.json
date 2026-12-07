@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "Filtri avanzati",
+      "locateHint": "La ricerca per ID di esecuzione non è limitata al periodo del report.",
+      "application": "Applicazione",
+      "user": "Utente",
+      "action": "Azione",
       "detail": {
         "submission": "Stato dell’invio",
         "updatedAt": "Ultimo aggiornamento registrato (UTC)",

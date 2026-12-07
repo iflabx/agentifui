@@ -14,6 +14,15 @@ import type {
   UsageAuditFilters,
   UsageAuditPage,
 } from '@lib/services/client/governance-api';
+import { cn } from '@lib/utils';
+import {
+  AlertTriangle,
+  ChevronRight,
+  Clock3,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -30,8 +39,19 @@ const metrics = [
   'groupCounted',
   'personalCounted',
 ] as const;
-const selectClass =
-  'border-input bg-background h-9 w-full rounded-md border px-2 text-sm';
+const panelClass =
+  'rounded-lg border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900';
+const mutedClass = 'text-stone-600 dark:text-stone-400';
+const fieldClass =
+  'h-9 w-full min-w-0 rounded-md border border-stone-300 bg-white px-2 text-sm text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100';
+const primaryButtonClass =
+  'bg-stone-700 text-white hover:bg-stone-800 dark:bg-stone-700 dark:hover:bg-stone-600';
+const outlineButtonClass =
+  'border-stone-300 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800';
+const listColumnsClass =
+  'grid grid-cols-2 items-center gap-x-3 gap-y-1 px-4 py-3 lg:grid-cols-[1.15fr_1.5fr_1.2fr_0.75fr_1fr]';
+const listHeaderClass =
+  'bg-stone-50 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300';
 
 function readField(data: FormData, key: string) {
   return String(data.get(key) ?? '').trim() || undefined;
@@ -39,6 +59,52 @@ function readField(data: FormData, key: string) {
 
 function utcDate(value: string | undefined) {
   return value ? new Date(`${value}Z`).toISOString() : undefined;
+}
+
+function AuditStatus({ state, label }: { state: string; label: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-block max-w-full rounded-full px-2 py-0.5 text-xs font-medium break-words',
+        ['error', 'failed', 'rejected', 'denied'].includes(state)
+          ? 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200'
+          : state === 'unknown'
+            ? 'bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200'
+            : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-200'
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function AuditFeedback({
+  kind,
+  children,
+}: {
+  kind: 'loading' | 'empty' | 'error';
+  children: ReactNode;
+}) {
+  const Icon =
+    kind === 'loading' ? Loader2 : kind === 'error' ? AlertTriangle : Clock3;
+  return (
+    <p
+      role={kind === 'error' ? 'alert' : 'status'}
+      className={cn(
+        'flex items-start gap-2 px-4 py-5 text-sm',
+        kind === 'error' ? 'text-red-700 dark:text-red-300' : mutedClass
+      )}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          'mt-0.5 size-4 shrink-0',
+          kind === 'loading' && 'animate-spin'
+        )}
+      />
+      {children}
+    </p>
+  );
 }
 
 function Definition({
@@ -50,8 +116,8 @@ function Definition({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
+      <dt className={cn('text-xs', mutedClass)}>{label}</dt>
+      <dd className="mt-0.5 wrap-anywhere">{children}</dd>
     </div>
   );
 }
@@ -104,19 +170,42 @@ function UsageRow({
   }
 
   return (
-    <li className="rounded-lg border">
-      <details open={selectedRun ? true : undefined}>
-        <summary className="cursor-pointer px-4 py-3 text-sm">
-          <span className="ml-2 font-medium">
-            {entry.app_name || entry.service_instance_id}
+    <li className="border-t border-stone-200 dark:border-stone-800">
+      <details className="group" open={selectedRun ? true : undefined}>
+        <summary
+          className={cn(
+            listColumnsClass,
+            'cursor-pointer list-none text-sm hover:bg-stone-50 focus-visible:outline-2 focus-visible:-outline-offset-2 dark:hover:bg-stone-800/60 [&::-webkit-details-marker]:hidden'
+          )}
+        >
+          <span className={cn('order-3 lg:order-none', mutedClass)}>
+            {date(entry.created_at)}
           </span>
-          <span className="text-muted-foreground ml-2 break-words">
-            {entry.user_name || entry.user_id} ·{' '}
-            {entry.backend_type === 'dify' ? 'Dify' : 'LangChain'} ·{' '}
-            {value(entry.state)} · {date(entry.created_at)}
+          <span className="order-1 flex min-w-0 items-center gap-1 font-medium lg:order-none">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-stone-500 group-open:rotate-90"
+            />
+            <span className="wrap-anywhere">
+              {entry.app_name || entry.service_instance_id}
+            </span>
+          </span>
+          <span className="order-2 min-w-0 wrap-anywhere lg:order-none">
+            {entry.user_name || entry.user_id}
+          </span>
+          <span
+            className={cn(
+              'order-4 text-xs lg:order-none lg:text-sm',
+              mutedClass
+            )}
+          >
+            {entry.backend_type === 'dify' ? 'Dify' : 'LangChain'}
+          </span>
+          <span className="order-5 min-w-0 lg:order-none">
+            <AuditStatus state={entry.state} label={value(entry.state)} />
           </span>
         </summary>
-        <div className="space-y-4 border-t px-4 py-3 text-sm">
+        <div className="space-y-4 border-t border-stone-200 bg-stone-50/70 px-4 py-4 text-sm dark:border-stone-800 dark:bg-stone-800/30">
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Definition
               label={t(entry.kind === 'root' ? 'rootId' : 'legacyRun')}
@@ -166,19 +255,22 @@ function UsageRow({
             </Definition>
           </dl>
           {entry.runs.length > 0 && (
-            <ul className="divide-y border-t" aria-label={t('runs')}>
+            <ul
+              className="divide-y divide-stone-200 border-t border-stone-200 dark:divide-stone-700 dark:border-stone-700"
+              aria-label={t('runs')}
+            >
               {entry.runs.map(run => (
                 <li
                   key={run.id}
                   aria-current={run.id === selectedRun ? 'true' : undefined}
                   className={
                     run.id === selectedRun
-                      ? 'bg-muted rounded-md px-3 py-2'
+                      ? 'rounded-md bg-stone-200/80 px-3 py-2 dark:bg-stone-700'
                       : 'py-2'
                   }
                 >
                   <span className="font-mono text-xs break-all">{run.id}</span>
-                  <p className="text-muted-foreground">
+                  <p className={mutedClass}>
                     {value(run.kind)} · {date(run.createdAt)}
                   </p>
                   <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -226,11 +318,12 @@ function UsageRow({
               )}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-3 border-t border-stone-200 pt-3 dark:border-stone-700">
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className={outlineButtonClass}
               disabled={refreshing}
               onClick={() => void refresh()}
             >
@@ -247,7 +340,11 @@ function UsageRow({
             </Link>
           </div>
           <p className="text-muted-foreground">{t('detail.noErrorLink')}</p>
-          {refreshError && <p role="alert">{t('error')}</p>}
+          {refreshError && (
+            <p role="alert" className="text-red-700 dark:text-red-300">
+              {t('error')}
+            </p>
+          )}
         </div>
       </details>
     </li>
@@ -308,58 +405,104 @@ function ManagementChanges() {
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">{t('changes')}</h2>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+    <section className={cn(panelClass, 'overflow-hidden')}>
+      <form
+        onSubmit={submit}
+        className="flex flex-wrap items-end gap-2 border-b border-stone-200 p-4 dark:border-stone-700"
+      >
         <label className="w-full space-y-1 text-sm sm:max-w-sm">
           <span>{t('operationId')}</span>
-          <Input name="operationId" maxLength={36} />
+          <Input name="operationId" maxLength={36} className={fieldClass} />
         </label>
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading} className={primaryButtonClass}>
           {t('apply')}
         </Button>
       </form>
-      {loading && <p role="status">{t('loading')}</p>}
-      {error && <p role="alert">{t('error')}</p>}
+      {error && <AuditFeedback kind="error">{t('error')}</AuditFeedback>}
       {!loading && !error && events.length === 0 && (
-        <p className="text-muted-foreground">{t('empty')}</p>
+        <AuditFeedback kind="empty">{t('empty')}</AuditFeedback>
       )}
-      <ul className="divide-y">
-        {events.map(event => (
-          <li key={event.id} className="space-y-1 py-3 text-sm">
-            <p className="font-medium break-words">
-              {event.action} · {t(`values.${event.outcome}`)}
-            </p>
-            <dl className="text-muted-foreground grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              <Definition label={t('operationId')}>
-                {event.operation_id}
-              </Definition>
-              <Definition label={t('actor')}>
-                {event.actor_user_id || t(`values.${event.actor_kind}`)}
-              </Definition>
-              <Definition label={t('target')}>
-                {event.target_type}
-                {event.target_id ? ` · ${event.target_id}` : ''}
-              </Definition>
-              <Definition label={t('date')}>
-                {format.dateTime(new Date(event.created_at), {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                  timeZone: 'UTC',
-                })}
-              </Definition>
-            </dl>
-          </li>
-        ))}
-      </ul>
+      {events.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">{t('changes')}</caption>
+            <thead className={listHeaderClass}>
+              <tr>
+                {(
+                  [
+                    'date',
+                    'action',
+                    'state',
+                    'actor',
+                    'target',
+                    'operationId',
+                  ] as const
+                ).map(key => (
+                  <th key={key} scope="col" className="px-4 py-3">
+                    {t(key)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {events.map(event => (
+                <tr
+                  key={event.id}
+                  className="border-t border-stone-200 dark:border-stone-800"
+                >
+                  <td
+                    className={cn(
+                      'px-4 py-3 align-top whitespace-nowrap',
+                      mutedClass
+                    )}
+                  >
+                    {format.dateTime(new Date(event.created_at), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'UTC',
+                    })}
+                  </td>
+                  <td className="min-w-36 px-4 py-3 align-top font-medium wrap-anywhere">
+                    {event.action}
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    <AuditStatus
+                      state={event.outcome}
+                      label={t(`values.${event.outcome}`)}
+                    />
+                  </td>
+                  <td className="min-w-32 px-4 py-3 align-top text-xs wrap-anywhere">
+                    {event.actor_user_id || t(`values.${event.actor_kind}`)}
+                  </td>
+                  <td className="min-w-32 px-4 py-3 align-top text-xs wrap-anywhere">
+                    {event.target_type}
+                    {event.target_id && (
+                      <span className="mt-0.5 block font-mono">
+                        {event.target_id}
+                      </span>
+                    )}
+                  </td>
+                  <td className="min-w-40 px-4 py-3 align-top font-mono text-xs wrap-anywhere">
+                    {event.operation_id}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {loading && <AuditFeedback kind="loading">{t('loading')}</AuditFeedback>}
       {hasMore && (
-        <Button
-          variant="outline"
-          disabled={loading}
-          onClick={() => void load(operationId, events.at(-1))}
-        >
-          {t('more')}
-        </Button>
+        <div className="border-t border-stone-200 px-4 py-3 dark:border-stone-700">
+          <Button
+            variant="outline"
+            className={outlineButtonClass}
+            disabled={loading}
+            onClick={() => void load(operationId, events.at(-1))}
+          >
+            {t('more')}
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -446,103 +589,165 @@ export default function UsageAudit() {
     void load(query);
   }
 
+  const appliedIdCount = idFields.filter(key => filters[key]).length;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <header className="space-y-2">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 text-stone-900 sm:px-6 dark:text-stone-100">
+      <header>
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-muted-foreground text-sm">{t('intro')}</p>
+        <p className={cn('mt-1 text-sm', mutedClass)}>{t('intro')}</p>
       </header>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={view === 'usage' ? 'default' : 'outline'}
-          onClick={() => setView('usage')}
-          aria-pressed={view === 'usage'}
-        >
-          {t('usage')}
-        </Button>
-        <Button
-          variant={view === 'changes' ? 'default' : 'outline'}
-          onClick={() => setView('changes')}
-          aria-pressed={view === 'changes'}
-        >
-          {t('changes')}
-        </Button>
+      <div
+        role="group"
+        aria-label={t('title')}
+        className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-stone-200 p-1 dark:bg-stone-700"
+      >
+        {(['usage', 'changes'] as const).map(key => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setView(key)}
+            aria-pressed={view === key}
+            className={cn(
+              'rounded-md px-4 py-1.5 text-sm font-medium transition-colors',
+              view === key
+                ? 'bg-white text-stone-900 shadow-sm dark:bg-stone-500 dark:text-white'
+                : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-600'
+            )}
+          >
+            {t(key)}
+          </button>
+        ))}
       </div>
       <section className="space-y-4" hidden={view !== 'usage'}>
-        <form onSubmit={locateRun} className="flex flex-wrap items-end gap-2">
-          <label className="w-full space-y-1 text-sm sm:max-w-sm">
-            <span>{t('detail.exactRun')}</span>
-            <Input name="exactRun" maxLength={36} required />
-          </label>
-          <Button type="submit" variant="outline" disabled={locating}>
-            {t(locating ? 'loading' : 'detail.locate')}
-          </Button>
-          {located && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setLocated(undefined)}
-            >
-              {t('detail.clear')}
-            </Button>
-          )}
-        </form>
-        {locateError && <p role="alert">{t('detail.notFound')}</p>}
-        {located && (
-          <ul>
-            <UsageRow
-              key={located.runId}
-              entry={located.entry}
-              selectedRun={located.runId}
-            />
-          </ul>
-        )}
-        <form
-          onSubmit={submit}
-          className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {idFields.map(key => (
-            <label key={key} className="space-y-1 text-sm">
-              <span>{t(key)}</span>
-              <Input name={key} maxLength={36} />
-            </label>
-          ))}
-          {dateFields.map(key => (
-            <label key={key} className="space-y-1 text-sm">
-              <span>{t(key)}</span>
-              <Input name={key} type="datetime-local" />
-            </label>
-          ))}
-          <label className="space-y-1 text-sm">
-            <span>{t('backend')}</span>
-            <select name="backend" className={selectClass}>
-              <option value="">{t('all')}</option>
-              <option value="dify">Dify</option>
-              <option value="langchain">LangChain</option>
-            </select>
-          </label>
-          <label className="space-y-1 text-sm">
-            <span>{t('state')}</span>
-            <select name="state" className={selectClass}>
-              <option value="">{t('all')}</option>
-              {USAGE_STATES.map(state => (
-                <option key={state} value={state}>
-                  {t(`values.${state}`)}
-                </option>
+        <div className={panelClass}>
+          <form onSubmit={submit} className="space-y-3 p-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {dateFields.map(key => (
+                <label key={key} className="min-w-0 space-y-1 text-sm">
+                  <span>{t(key)}</span>
+                  <Input
+                    name={key}
+                    type="datetime-local"
+                    className={fieldClass}
+                  />
+                </label>
               ))}
-            </select>
-          </label>
-          <Button
-            className="justify-self-start"
-            type="submit"
-            disabled={loading}
+              <label className="space-y-1 text-sm">
+                <span>{t('backend')}</span>
+                <select name="backend" className={fieldClass}>
+                  <option value="">{t('all')}</option>
+                  <option value="dify">Dify</option>
+                  <option value="langchain">LangChain</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>{t('state')}</span>
+                <select name="state" className={fieldClass}>
+                  <option value="">{t('all')}</option>
+                  {USAGE_STATES.map(state => (
+                    <option key={state} value={state}>
+                      {t(`values.${state}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <details className="group">
+              <summary
+                className={cn(
+                  'inline-flex cursor-pointer list-none items-center gap-2 rounded-md py-2 text-sm font-medium [&::-webkit-details-marker]:hidden',
+                  mutedClass
+                )}
+              >
+                <SlidersHorizontal aria-hidden="true" className="size-4" />
+                {t('advancedFilters')}
+                {appliedIdCount > 0
+                  ? ` (${format.number(appliedIdCount)})`
+                  : ''}
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 group-open:rotate-90"
+                />
+              </summary>
+              <div className="grid gap-3 pt-1 sm:grid-cols-2 xl:grid-cols-4">
+                {idFields.map(key => (
+                  <label key={key} className="space-y-1 text-sm">
+                    <span>{t(key)}</span>
+                    <Input name={key} maxLength={36} className={fieldClass} />
+                  </label>
+                ))}
+              </div>
+            </details>
+            <Button
+              type="submit"
+              disabled={loading}
+              className={primaryButtonClass}
+            >
+              {t('apply')}
+            </Button>
+          </form>
+          <form
+            onSubmit={locateRun}
+            className="flex flex-wrap items-end gap-2 border-t border-stone-200 bg-stone-50/80 p-4 dark:border-stone-700 dark:bg-stone-800/40"
           >
-            {t('apply')}
-          </Button>
-        </form>
+            <label className="w-full space-y-1 text-sm sm:max-w-sm">
+              <span>{t('detail.exactRun')}</span>
+              <Input
+                name="exactRun"
+                maxLength={36}
+                required
+                className={fieldClass}
+                aria-describedby="audit-run-hint"
+              />
+            </label>
+            <Button
+              type="submit"
+              variant="outline"
+              className={outlineButtonClass}
+              disabled={locating}
+            >
+              <Search aria-hidden="true" className="size-4" />
+              {t(locating ? 'loading' : 'detail.locate')}
+            </Button>
+            {located && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={mutedClass}
+                onClick={() => setLocated(undefined)}
+              >
+                {t('detail.clear')}
+              </Button>
+            )}
+            <p
+              id="audit-run-hint"
+              className={cn('basis-full text-xs', mutedClass)}
+            >
+              {t('locateHint')}
+            </p>
+          </form>
+          {locateError && (
+            <AuditFeedback kind="error">{t('detail.notFound')}</AuditFeedback>
+          )}
+        </div>
+        {located && (
+          <div className={cn(panelClass, 'overflow-hidden')}>
+            <h2 className="px-4 py-3 text-sm font-medium">
+              {t('detail.locate')}
+            </h2>
+            <ul>
+              <UsageRow
+                key={located.runId}
+                entry={located.entry}
+                selectedRun={located.runId}
+              />
+            </ul>
+          </div>
+        )}
         {result && (
           <>
-            <p className="text-muted-foreground text-sm">
+            <p className={cn('text-sm', mutedClass)}>
               {t('period', {
                 from: format.dateTime(new Date(result.period.from), {
                   dateStyle: 'medium',
@@ -558,29 +763,57 @@ export default function UsageAudit() {
             </p>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               {metrics.map(key => (
-                <div key={key} className="rounded-lg border p-3">
-                  <dt className="text-muted-foreground text-sm">{t(key)}</dt>
-                  <dd className="text-xl font-semibold">
+                <div key={key} className={cn(panelClass, 'p-4')}>
+                  <dt className={cn('text-xs', mutedClass)}>{t(key)}</dt>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums">
                     {format.number(result.counts[key])}
                   </dd>
                 </div>
               ))}
             </dl>
-            <ul className="space-y-2">
-              {result.entries.map(entry => (
-                <UsageRow
-                  key={`${entry.kind}:${entry.id}:${result.period.to}`}
-                  entry={entry}
-                  selectedRun={filters.runId?.toLowerCase()}
-                />
-              ))}
-            </ul>
-            {result.entries.length === 0 && (
-              <p className="text-muted-foreground">{t('empty')}</p>
-            )}
-            {result.hasMore && (
+          </>
+        )}
+        <div className={cn(panelClass, 'overflow-hidden')}>
+          <h2 className="px-4 py-3 text-sm font-medium">{t('usage')}</h2>
+          {result && result.entries.length > 0 && (
+            <>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  listColumnsClass,
+                  listHeaderClass,
+                  'hidden border-t border-stone-200 lg:grid dark:border-stone-700'
+                )}
+              >
+                {(
+                  ['date', 'application', 'user', 'backend', 'state'] as const
+                ).map(key => (
+                  <span key={key}>{t(key)}</span>
+                ))}
+              </div>
+              <ul>
+                {result.entries.map(entry => (
+                  <UsageRow
+                    key={`${entry.kind}:${entry.id}:${result.period.to}`}
+                    entry={entry}
+                    selectedRun={filters.runId?.toLowerCase()}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+          {result && result.entries.length === 0 && !loading && !error && (
+            <AuditFeedback kind="empty">{t('empty')}</AuditFeedback>
+          )}
+          {loading && (
+            <AuditFeedback kind="loading">{t('loading')}</AuditFeedback>
+          )}
+          {error && <AuditFeedback kind="error">{t('error')}</AuditFeedback>}
+          {result?.hasMore && (
+            <div className="border-t border-stone-200 px-4 py-3 dark:border-stone-700">
               <Button
                 variant="outline"
+                className={outlineButtonClass}
                 disabled={loading}
                 onClick={() =>
                   void load(
@@ -591,11 +824,9 @@ export default function UsageAudit() {
               >
                 {t('more')}
               </Button>
-            )}
-          </>
-        )}
-        {loading && <p role="status">{t('loading')}</p>}
-        {error && <p role="alert">{t('error')}</p>}
+            </div>
+          )}
+        </div>
       </section>
       {view === 'changes' && <ManagementChanges />}
     </div>

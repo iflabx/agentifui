@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "Advanced filters",
+      "locateHint": "Run lookup ignores the reporting period.",
+      "application": "Application",
+      "user": "User",
+      "action": "Action",
       "detail": {
         "submission": "Submission status",
         "updatedAt": "Last recorded update (UTC)",

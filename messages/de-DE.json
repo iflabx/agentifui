@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "Erweiterte Filter",
+      "locateHint": "Die Suche nach Ausführungen ist unabhängig vom Berichtszeitraum.",
+      "application": "Anwendung",
+      "user": "Benutzer",
+      "action": "Aktion",
       "detail": {
         "submission": "Anfragestatus",
         "updatedAt": "Zuletzt erfasst (UTC)",

@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "Расширенные фильтры",
+      "locateHint": "Поиск по ID запуска не ограничен периодом отчёта.",
+      "application": "Приложение",
+      "user": "Пользователь",
+      "action": "Действие",
       "detail": {
         "submission": "Статус отправки",
         "updatedAt": "Последнее записанное обновление (UTC)",

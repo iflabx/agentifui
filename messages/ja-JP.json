@@ -1,6 +1,11 @@
 {
   "governance": {
     "usageAudit": {
+      "advancedFilters": "詳細フィルター",
+      "locateHint": "実行 ID 検索は集計期間に制限されません。",
+      "application": "アプリ",
+      "user": "ユーザー",
+      "action": "操作",
       "detail": {
         "submission": "送信状態",
         "updatedAt": "最終記録時刻（UTC）",
