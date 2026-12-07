@@ -21,6 +21,13 @@ const STATES = new Set([
   'unknown',
 ]);
 const DAY = 86400000;
+const BLOCKING_CODES = [
+  'AGENT_QUOTA_EXCEEDED',
+  'AGENT_CONCURRENCY_LIMIT',
+  'CONTENT_MODERATION_BLOCKED',
+  'CONTENT_MODERATION_UNAVAILABLE',
+  'AGENT_NOT_DISPATCHED',
+];
 
 function time(value: unknown) {
   return typeof value === 'string' &&
@@ -110,14 +117,16 @@ export async function listUsageAudit(
         s.personal_quota_state,s.personal_quota_source,s.personal_quota_limit_at_admission AS personal_limit,
         s.period_run_count, s.run_id AS run_key, s.updated_at,
         CASE WHEN s.run_id IS NULL AND s.backend_type='dify'
-          THEN s.state IN ('admitted','submitting','accepted','unknown') END AS occupies_slot
+          THEN s.state IN ('admitted','submitting','accepted','unknown') END AS occupies_slot,
+        CASE WHEN s.state='rejected' AND s.error_code=ANY($15::text[])
+          THEN s.error_code END AS blocking_reason
       FROM candidate_roots s LEFT JOIN last_runs last_run ON last_run.root_run_id=s.run_id
     ), facts AS (
       SELECT * FROM selected_roots
       UNION ALL
       SELECT r.id,'legacy',r.user_id,r.service_instance_id,r.backend_type,r.execution_status,
         NULL::text,r.created_at,NULL::timestamptz,NULL::uuid,NULL::uuid,NULL::text,NULL::int,
-        false,NULL::text,NULL::text,NULL::int,1,r.id,r.updated_at,NULL::boolean
+        false,NULL::text,NULL::text,NULL::int,1,r.id,r.updated_at,NULL::boolean,NULL::text
       FROM period_runs r WHERE NOT EXISTS (SELECT 1 FROM agent_submissions s WHERE s.run_id=r.root_run_id)
         AND $5::uuid IS NULL AND $9::uuid IS NULL AND ($10::uuid IS NULL OR r.id=$10)
     ), filtered AS (
@@ -168,6 +177,7 @@ export async function listUsageAudit(
       after?.id ?? null,
       after?.kind ?? null,
       lookup,
+      BLOCKING_CODES,
     ],
     { statementTimeoutMs: 7000 }
   );

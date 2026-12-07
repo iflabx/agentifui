@@ -71,6 +71,7 @@ export interface UsageAuditEntry {
   backend_type: 'dify' | 'langchain';
   state: string;
   submission_state: string | null;
+  blocking_reason: string | null;
   user_id: string;
   user_name: string | null;
   service_instance_id: string;
