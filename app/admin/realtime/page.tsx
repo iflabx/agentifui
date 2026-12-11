@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { useFormatter, useTranslations } from 'next-intl';
+
 type RealtimeStats = {
   total: number;
   byTable: Record<string, number>;
@@ -42,13 +44,16 @@ type RealtimeStatsResponse = {
   broker?: RealtimeBroker;
 };
 
-function formatAge(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) {
+function formatAge(
+  ms: number | undefined,
+  number: ReturnType<typeof useFormatter>['number']
+): string {
+  if (ms === undefined || !Number.isFinite(ms) || ms < 0) {
     return '-';
   }
 
   if (ms < 1000) {
-    return `${Math.round(ms)}ms`;
+    return number(Math.round(ms), { style: 'unit', unit: 'millisecond' });
   }
 
   const totalSeconds = Math.floor(ms / 1000);
@@ -56,16 +61,19 @@ function formatAge(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60) % 60;
   const hours = Math.floor(totalSeconds / 3600);
 
-  if (hours > 0) {
-    return `${hours}h ${minutes}m ${seconds}s`;
-  }
-  if (minutes > 0) {
-    return `${minutes}m ${seconds}s`;
-  }
-  return `${seconds}s`;
+  return [
+    hours > 0 && number(hours, { style: 'unit', unit: 'hour' }),
+    (hours > 0 || minutes > 0) &&
+      number(minutes, { style: 'unit', unit: 'minute' }),
+    number(seconds, { style: 'unit', unit: 'second' }),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export default function AdminRealtimePage() {
+  const t = useTranslations('pages.admin.realtime');
+  const format = useFormatter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +132,9 @@ export default function AdminRealtimePage() {
   const stats = payload?.stats;
   const broker = payload?.broker;
   const subscriptions = payload?.subscriptions || [];
+  const lastFailure = broker?.publishFailureLastAt
+    ? new Date(broker.publishFailureLastAt)
+    : null;
 
   const byTable = useMemo(
     () => Object.entries(stats?.byTable || {}).sort((a, b) => b[1] - a[1]),
@@ -139,10 +150,10 @@ export default function AdminRealtimePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-stone-900 dark:text-stone-100">
-            Realtime Dashboard
+            {t('title')}
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            SSE/Redis 实时通道状态、订阅分布与回放窗口指标
+            {t('subtitle')}
           </p>
         </div>
         <button
@@ -155,19 +166,23 @@ export default function AdminRealtimePage() {
           className="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
           disabled={refreshing}
         >
-          {refreshing ? 'Refreshing...' : 'Refresh'}
+          {t(refreshing ? 'refreshing' : 'refresh')}
         </button>
       </div>
 
       {error ? (
-        <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {error}
+        <div
+          role="alert"
+          className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <p>{t('loadFailed')}</p>
+          <p className="mt-1 text-xs">{error}</p>
         </div>
       ) : null}
 
       {loading ? (
         <div className="rounded-md border border-stone-300 bg-white px-4 py-3 text-sm text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">
-          Loading realtime stats...
+          {t('loading')}
         </div>
       ) : null}
 
@@ -176,78 +191,84 @@ export default function AdminRealtimePage() {
           <div className="grid gap-4 md:grid-cols-6">
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Active Subscriptions
+                {t('activeSubscriptions')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {stats.total}
+                {format.number(stats.total)}
               </div>
             </div>
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Redis Stream Length
+                {t('streamLength')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {broker.streamLength}
+                {format.number(broker.streamLength)}
               </div>
             </div>
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Local Listeners
+                {t('localListeners')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {broker.localListenerCount}
+                {format.number(broker.localListenerCount)}
               </div>
             </div>
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Subscriber Ready
+                {t('subscriberReady')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {broker.subscriberReady ? 'YES' : 'NO'}
+                {t(broker.subscriberReady ? 'ready' : 'notReady')}
               </div>
             </div>
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Cluster Subscribers
+                {t('clusterSubscribers')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {broker.pubSubSubscriberCount}
+                {format.number(broker.pubSubSubscriberCount)}
               </div>
             </div>
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <div className="text-xs text-stone-500 dark:text-stone-400">
-                Outbox Pending
+                {t('outboxPending')}
               </div>
               <div className="mt-2 text-2xl font-semibold text-stone-900 dark:text-stone-100">
-                {broker.outboxPendingCount}
+                {format.number(broker.outboxPendingCount)}
               </div>
             </div>
           </div>
 
           <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
             <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-              Publish Health
+              {t('publishHealth')}
             </h2>
             <div className="mt-3 grid gap-3 md:grid-cols-3">
               <div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">
-                  Total Publish Failures
+                  {t('totalFailures')}
                 </div>
                 <div className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                  {broker.publishFailureTotal}
+                  {format.number(broker.publishFailureTotal)}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">
-                  Last Failure At
+                  {t('lastFailureAt')}
                 </div>
                 <div className="text-sm text-stone-800 dark:text-stone-200">
-                  {broker.publishFailureLastAt || '-'}
+                  {lastFailure && Number.isFinite(lastFailure.getTime())
+                    ? format.dateTime(lastFailure, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: 'UTC',
+                      })
+                    : '-'}
                 </div>
               </div>
               <div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">
-                  Last Failure Error
+                  {t('lastFailureError')}
                 </div>
                 <div className="text-sm text-stone-800 dark:text-stone-200">
                   {broker.publishFailureLastError || '-'}
@@ -259,12 +280,12 @@ export default function AdminRealtimePage() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                By Table
+                {t('byTable')}
               </h2>
               <div className="mt-3 space-y-2">
                 {byTable.length === 0 ? (
                   <div className="text-sm text-stone-500 dark:text-stone-400">
-                    No active table subscriptions
+                    {t('noTableSubscriptions')}
                   </div>
                 ) : (
                   byTable.map(([table, count]) => (
@@ -276,7 +297,7 @@ export default function AdminRealtimePage() {
                         {table}
                       </span>
                       <span className="text-stone-500 dark:text-stone-400">
-                        {count}
+                        {format.number(count)}
                       </span>
                     </div>
                   ))
@@ -286,12 +307,12 @@ export default function AdminRealtimePage() {
 
             <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
               <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                By Event
+                {t('byEvent')}
               </h2>
               <div className="mt-3 space-y-2">
                 {byEvent.length === 0 ? (
                   <div className="text-sm text-stone-500 dark:text-stone-400">
-                    No active event subscriptions
+                    {t('noEventSubscriptions')}
                   </div>
                 ) : (
                   byEvent.map(([event, count]) => (
@@ -303,7 +324,7 @@ export default function AdminRealtimePage() {
                         {event}
                       </span>
                       <span className="text-stone-500 dark:text-stone-400">
-                        {count}
+                        {format.number(count)}
                       </span>
                     </div>
                   ))
@@ -314,26 +335,27 @@ export default function AdminRealtimePage() {
 
           <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
             <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-              Runtime Broker
+              {t('runtimeBroker')}
             </h2>
             <div className="mt-3 grid gap-2 text-sm text-stone-700 dark:text-stone-300">
               <div>
-                Channel: <span className="font-mono">{broker.channel}</span>
+                {t('channel')}{' '}
+                <span className="font-mono">{broker.channel}</span>
               </div>
               <div>
-                Stream Key:{' '}
+                {t('streamKey')}{' '}
                 <span className="font-mono">{broker.streamKey}</span>
               </div>
               <div>
-                Oldest Subscription:{' '}
+                {t('oldestSubscription')}{' '}
                 <span className="font-mono">
                   {stats.oldestSubscription?.key || '-'}
                 </span>
               </div>
               <div>
-                Oldest Age:{' '}
+                {t('oldestAge')}{' '}
                 <span className="font-mono">
-                  {formatAge(stats.oldestSubscription?.age || 0)}
+                  {formatAge(stats.oldestSubscription?.age, format.number)}
                 </span>
               </div>
             </div>
@@ -341,29 +363,29 @@ export default function AdminRealtimePage() {
 
           <div className="rounded-md border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
             <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-              Subscriptions
+              {t('subscriptions')}
             </h2>
             <div className="mt-3 overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-stone-800">
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Key
+                      {t('key')}
                     </th>
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Table
+                      {t('table')}
                     </th>
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Event
+                      {t('event')}
                     </th>
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Filter
+                      {t('filter')}
                     </th>
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Handlers
+                      {t('handlers')}
                     </th>
                     <th className="px-2 py-2 font-medium text-stone-500 dark:text-stone-400">
-                      Age
+                      {t('age')}
                     </th>
                   </tr>
                 </thead>
@@ -374,7 +396,7 @@ export default function AdminRealtimePage() {
                         colSpan={6}
                         className="px-2 py-4 text-stone-500 dark:text-stone-400"
                       >
-                        No active subscriptions
+                        {t('noSubscriptions')}
                       </td>
                     </tr>
                   ) : (
@@ -396,10 +418,10 @@ export default function AdminRealtimePage() {
                           {item.filter || '-'}
                         </td>
                         <td className="px-2 py-2 text-stone-600 dark:text-stone-300">
-                          {item.handlerCount}
+                          {format.number(item.handlerCount)}
                         </td>
                         <td className="px-2 py-2 text-stone-600 dark:text-stone-300">
-                          {formatAge(item.age)}
+                          {formatAge(item.age, format.number)}
                         </td>
                       </tr>
                     ))

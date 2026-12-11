@@ -18,6 +18,7 @@ import {
   deleteUserLoginSessions,
 } from '../lib/session-revocation';
 import { listTaskOperations } from '../lib/task-operations';
+import { listUsageAudit } from '../lib/usage-audit';
 import { handleApiKeyAction } from './internal-data-route/api-key-actions';
 import { handleAppExecutionAction } from './internal-data-route/app-execution-actions';
 import { ensureActionPermission } from './internal-data-route/auth';
@@ -325,6 +326,14 @@ export const internalDataRoutes: FastifyPluginAsync<
         localHandled = await listAdminAudit(payload || {});
       } else if (action === 'tasks.getRecent') {
         localHandled = await listTaskOperations(payload || {}, actorUserId!);
+      } else if (action === 'audit.getUsage') {
+        localHandled = await listUsageAudit(payload || {}, actorUserId!);
+      } else if (action === 'audit.getUsageDetail') {
+        localHandled = await listUsageAudit(
+          { taskId: payload?.taskId, runId: payload?.runId },
+          actorUserId!,
+          true
+        );
       } else if (isAuditedAdminAction(action, payload)) {
         let revoked: RevokedLoginSession[] = [];
         localHandled = await runAuditedAdminMutation(

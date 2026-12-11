@@ -64,11 +64,13 @@ export async function handleGroupAuthAction(
     );
 
     return toSuccessResponse(
-      rows[0] || {
-        has_access: false,
-        quota_remaining: null,
-        error_message: 'Permission check failed',
-      }
+      rows[0]?.error_message === 'quota exceeded'
+        ? { ...rows[0], has_access: true, error_message: null }
+        : rows[0] || {
+            has_access: false,
+            quota_remaining: null,
+            error_message: 'Permission check failed',
+          }
     );
   }
 

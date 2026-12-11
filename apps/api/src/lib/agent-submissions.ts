@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient, QueryResultRow } from 'pg';
 
 import { AgentPolicyError, resolveBackendType } from './agent-backends';
+import { readPersonalQuotaUsage } from './personal-agent-quota';
 import { runWithPgSystemContext } from './pg-context';
 
 export const SUBMISSION_HEADER = 'x-agentifui-submission-id';
@@ -38,6 +39,13 @@ export interface SubmissionInput {
   request: unknown;
   targetFingerprint: string;
   credentialVersion?: string;
+}
+
+interface AdmissionPermission {
+  id: string;
+  group_id: string;
+  usage_quota: number | null;
+  used_count: number;
 }
 
 export function submissionId(value: unknown): string {
@@ -162,8 +170,13 @@ async function requireSubmissionTarget(
     base_url: string;
     instance_id: string;
     credential_version?: string | null;
+    personal_quota_limit: number | null;
+    personal_quota_active: boolean;
   }>(
-    `SELECT si.visibility, si.config, si.instance_id, p.base_url, actor.role,
+    `SELECT si.visibility, si.config, si.instance_id, p.base_url, actor.role, si.personal_quota_limit,
+       EXISTS (SELECT 1 FROM agent_personal_quota_activation activation
+         JOIN agent_submissions submission ON submission.root_task_id = $3::uuid
+         WHERE activation.started_at <= submission.created_at) AS personal_quota_active,
        (SELECT credential_version::text FROM api_keys WHERE service_instance_id = si.id AND is_default = TRUE
         ORDER BY created_at ASC, id ASC LIMIT 1) AS credential_version FROM service_instances si
      JOIN providers p ON p.id = si.provider_id AND p.is_active = TRUE
@@ -172,7 +185,7 @@ async function requireSubmissionTarget(
        (si.visibility = 'group_only' AND EXISTS (SELECT 1 FROM group_app_permissions gap
         JOIN group_members gm ON gm.group_id = gap.group_id WHERE gap.service_instance_id = si.id
         AND gap.is_enabled = TRUE AND gm.user_id = actor.id))) FOR SHARE OF si, p, actor`,
-    [appId, userId]
+    [appId, userId, task.root_task_id]
   );
   const app = appResult.rows[0];
   if (!app) throw new AgentPolicyError(403, 'AGENT_APP_FORBIDDEN');
@@ -230,14 +243,10 @@ export async function admitSubmission(
     Number(counts.rows[0]?.app_count ?? 0) >= (limits.appLimit ?? 2)
   )
     throw new AgentPolicyError(429, 'AGENT_CONCURRENCY_LIMIT');
-  let permissionId: string | null = null;
+  let selectedPermission: AdmissionPermission | null = null;
   if (app.visibility === 'group_only') {
-    const permission = await client.query<{
-      id: string;
-      usage_quota: number | null;
-      used_count: number;
-    }>(
-      `SELECT gap.id, gap.usage_quota, gap.used_count FROM group_app_permissions gap
+    const permission = await client.query<AdmissionPermission>(
+      `SELECT gap.id, gap.usage_quota, gap.used_count, gap.group_id FROM group_app_permissions gap
        JOIN group_members gm ON gm.group_id = gap.group_id
        WHERE gap.service_instance_id = $1::uuid AND gm.user_id = $2::uuid AND gap.is_enabled = TRUE
        ORDER BY gap.created_at ASC, gap.id ASC LIMIT 1 FOR UPDATE OF gap`,
@@ -256,12 +265,39 @@ export async function admitSubmission(
         selected.usage_quota
     )
       throw new AgentPolicyError(429, 'AGENT_QUOTA_EXCEEDED');
-    permissionId = selected.id;
+    selectedPermission = selected;
   }
+  const personal = app.personal_quota_active
+    ? await readPersonalQuotaUsage(
+        client,
+        userId,
+        appId,
+        app.personal_quota_limit
+      )
+    : null;
+  if (
+    personal?.limit != null &&
+    personal.used + personal.reserved >= personal.limit
+  )
+    throw new AgentPolicyError(429, 'AGENT_QUOTA_EXCEEDED');
+
   await client.query(
     `UPDATE agent_submissions SET state = 'admitted', quota_permission_id = $2::uuid,
-    quota_state = $3, run_id = $4::uuid, updated_at = NOW() WHERE root_task_id = $1::uuid`,
-    [taskId, permissionId, permissionId ? 'reserved' : 'exempt', runId ?? null]
+    quota_state = $3, run_id = $4::uuid, quota_permission_id_at_admission = $2::uuid,
+    quota_group_id_at_admission = $5::uuid, quota_limit_at_admission = $6::integer,
+    personal_quota_state = CASE WHEN $7::text IS NOT NULL THEN 'reserved' END,
+    personal_quota_source = $7::text, personal_quota_limit_at_admission = $8::integer,
+    updated_at = NOW() WHERE root_task_id = $1::uuid`,
+    [
+      taskId,
+      selectedPermission?.id ?? null,
+      selectedPermission ? 'reserved' : 'exempt',
+      runId ?? null,
+      selectedPermission?.group_id ?? null,
+      selectedPermission?.usage_quota ?? null,
+      personal?.source ?? null,
+      personal?.limit ?? null,
+    ]
   );
 }
 
@@ -331,6 +367,7 @@ export async function rejectSubmission(
   await submissionStorage(async client => {
     await client.query(
       `UPDATE agent_submissions SET state = 'rejected', quota_state = CASE WHEN quota_state = 'reserved' THEN 'released' ELSE quota_state END,
+      personal_quota_state = CASE WHEN personal_quota_state = 'reserved' THEN 'released' ELSE personal_quota_state END,
       error_code = $2, updated_at = NOW() WHERE root_task_id = $1::uuid AND state IN ('registered','admitted')`,
       [taskId, code]
     );
@@ -383,6 +420,7 @@ export async function rejectUnacceptedSubmission(
   await submissionStorage(async client => {
     await client.query(
       `UPDATE agent_submissions SET state = 'rejected', error_code = $2,
+      personal_quota_state = CASE WHEN personal_quota_state = 'reserved' THEN 'released' ELSE personal_quota_state END,
       quota_state = CASE WHEN quota_state = 'reserved' THEN 'released' ELSE quota_state END, updated_at = NOW()
       WHERE root_task_id = $1::uuid AND state = 'submitting' AND quota_state IN ('reserved','exempt')`,
       [taskId, code]
@@ -412,6 +450,8 @@ export async function confirmSubmission(
     }
     await client.query(
       `UPDATE agent_submissions SET state = $2, quota_state = CASE WHEN $2 <> 'unknown' AND quota_state = 'reserved' THEN 'counted' ELSE quota_state END,
+      personal_quota_state = CASE WHEN $2 <> 'unknown' AND personal_quota_state = 'reserved' THEN 'counted' ELSE personal_quota_state END,
+      first_accepted_at = CASE WHEN $2 IN ('accepted','finished') THEN COALESCE(first_accepted_at, NOW()) ELSE first_accepted_at END,
       updated_at = NOW() WHERE root_task_id = $1::uuid`,
       [
         taskId,

@@ -151,6 +151,7 @@ export interface GroupPermissionRow {
   is_enabled: boolean;
   usage_quota: number | null;
   used_count: number;
+  reserved_count?: number;
   created_at: string;
   app_id: string | null;
   app_display_name: string | null;
@@ -271,6 +272,9 @@ export const LOCAL_USER_ACTIONS = new Set([
 ]);
 
 export const LOCAL_GROUP_ADMIN_ACTIONS = new Set([
+  'personalQuota.get',
+  'personalQuota.setDefault',
+  'personalQuota.setOverride',
   'groups.getGroups',
   'groups.createGroup',
   'groups.updateGroup',
@@ -326,8 +330,13 @@ export const LOCAL_ERROR_OBSERVABILITY_ACTIONS = new Set([
 ]);
 
 export const ADMIN_ACTIONS = new Set([
+  'personalQuota.get',
+  'personalQuota.setDefault',
+  'personalQuota.setOverride',
   'users.revokeAllSessions',
   'audit.getRecent',
+  'audit.getUsage',
+  'audit.getUsageDetail',
   'tasks.getRecent',
   'users.getUserList',
   'users.getUserStats',

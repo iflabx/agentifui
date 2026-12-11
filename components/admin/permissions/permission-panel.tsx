@@ -8,12 +8,14 @@ import { Blocks, Globe, Lock, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { GroupPermissionList } from './group-permission-list';
+import { PersonalQuotaEditor } from './personal-quota-editor';
 import { VisibilitySelector } from './visibility-selector';
 
 export function PermissionPanel() {
   const { isDark } = useTheme();
   const { selectedApp } = usePermissionManagementStore();
   const t = useTranslations('pages.admin.permissions.permissionPanel');
+  const quotaT = useTranslations('governance.personalQuota');
 
   if (!selectedApp) {
     return (
@@ -101,6 +103,11 @@ export function PermissionPanel() {
             {t('visibilitySettings.retainedGroups')}
           </p>
         </div>
+
+        <section className="space-y-2">
+          <h4 className="font-semibold">{quotaT('defaultTitle')}</h4>
+          <PersonalQuotaEditor key={selectedApp.id} appId={selectedApp.id} />
+        </section>
 
         {selectedApp.visibility === 'group_only' && (
           <div>

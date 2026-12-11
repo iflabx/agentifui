@@ -71,14 +71,15 @@ function fixtureDatabase(): Pool {
 
 function call(
   payload: Record<string, unknown>,
-  token: string | null = actorToken
+  token: string | null = actorToken,
+  action = 'tasks.getRecent'
 ) {
   if (!server) throw new Error('Governance task API is not initialized');
   return server.inject({
     method: 'POST',
     url: '/api/internal/data',
     headers: token ? { cookie: `session_token=${token}` } : {},
-    payload: { action: 'tasks.getRecent', payload },
+    payload: { action, payload },
   });
 }
 
@@ -428,6 +429,216 @@ test('root submission and resume share the governance task ID, not the different
       }),
     ])
   );
+});
+
+test('usage audit uses one confirmed root, separate runs and quota scopes, and the latest resume state', async () => {
+  const fixture = await createTask({ interaction: 'accepted' });
+  await fixtureDatabase().query(
+    `UPDATE agent_submissions SET created_at=NOW()-interval '8 days', first_accepted_at=NOW(),
+       quota_state='counted',personal_quota_state='counted',personal_quota_source='default'
+       WHERE root_task_id=$1`,
+    [fixture.taskId]
+  );
+  const payload = { runId: fixture.resumeRunId, state: 'success' };
+  const response = await call(payload, actorToken, 'audit.getUsage');
+  expect(response.statusCode).toBe(200);
+  expect(response.json().data).toMatchObject({
+    counts: {
+      accepted: 1,
+      submissions: 0,
+      runs: 2,
+      groupCounted: 1,
+      personalCounted: 1,
+    },
+    entries: [
+      {
+        id: fixture.taskId,
+        kind: 'root',
+        state: 'success',
+        runs: [
+          { id: fixture.rootRunId, execution: 'waiting' },
+          { id: fixture.resumeRunId, execution: 'success' },
+        ],
+      },
+    ],
+  });
+  for (const privateMarker of fixture.privateMarkers) {
+    expect(response.body).not.toContain(privateMarker);
+  }
+  const waiting = await call(
+    { ...payload, state: 'waiting' },
+    actorToken,
+    'audit.getUsage'
+  );
+  expect(waiting.json().data).toMatchObject({
+    counts: { accepted: 0, runs: 0 },
+    entries: [],
+  });
+  expect((await call(payload, ownerToken, 'audit.getUsage')).statusCode).toBe(
+    403
+  );
+  expect(
+    (
+      await call(
+        { ...payload, from: '2020-01-01T00:00:00Z' },
+        actorToken,
+        'audit.getUsage'
+      )
+    ).statusCode
+  ).toBe(400);
+});
+
+test('counts a no-run Dify acceptance and keeps an unlinked legacy run separate', async () => {
+  const taskId = randomUUID();
+  await fixtureDatabase().query(
+    `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+        request_hash,target_fingerprint,backend_type,state,quota_state,first_accepted_at)
+      VALUES($1,$2,$3,$4,$5,$5,'dify','finished','exempt',NOW())`,
+    [taskId, ownerId, appId, randomUUID(), 'b'.repeat(64)]
+  );
+  const response = await call(
+    { taskId, backend: 'dify' },
+    actorToken,
+    'audit.getUsage'
+  );
+  expect(response.statusCode).toBe(200);
+  expect(response.json().data).toMatchObject({
+    counts: {
+      accepted: 1,
+      submissions: 1,
+      runs: 0,
+      groupCounted: 0,
+      personalCounted: 0,
+    },
+    entries: [
+      { id: taskId, state: 'finished', quota_state: 'exempt', runs: [] },
+    ],
+  });
+  const detail = await call({ taskId }, actorToken, 'audit.getUsageDetail');
+  expect(detail.statusCode).toBe(200);
+  expect(detail.json().data).toMatchObject({
+    id: taskId,
+    submission_state: 'finished',
+    occupies_slot: false,
+    runs: [],
+  });
+  const legacy = await createTask({
+    interaction: 'accepted',
+    linkedSubmission: false,
+  });
+  const unlinked = await call(
+    { runId: legacy.resumeRunId },
+    actorToken,
+    'audit.getUsage'
+  );
+  expect(unlinked.statusCode).toBe(200);
+  expect(unlinked.json().data).toMatchObject({
+    counts: { accepted: 0, submissions: 0, runs: 1 },
+    entries: [
+      { id: legacy.resumeRunId, kind: 'legacy', first_accepted_at: null },
+    ],
+  });
+});
+
+test('usage pagination retains identical and submillisecond creation times without repeats', async () => {
+  await fixtureDatabase().query(
+    `INSERT INTO agent_submissions(root_task_id,user_id,service_instance_id,submission_id,
+        request_hash,target_fingerprint,backend_type,state,created_at)
+      SELECT gen_random_uuid(),$1,$2,gen_random_uuid(),$3,$3,'dify','rejected',
+        '2026-04-02T12:00:00.000006Z'::timestamptz - (sequence % 2)*interval '1 microsecond'
+      FROM generate_series(1,28) AS sequence`,
+    [ownerId, appId, 'b'.repeat(64)]
+  );
+  const filters = {
+    appId,
+    from: '2026-04-02T00:00:00Z',
+    to: '2026-04-03T00:00:00Z',
+  };
+  const first = await call(filters, actorToken, 'audit.getUsage');
+  expect(first.statusCode).toBe(200);
+  const data = first.json().data;
+  const last = data.entries.at(-1);
+  expect(data.entries).toHaveLength(25);
+  expect(data.hasMore).toBe(true);
+  expect(last.cursor_at).toBe('2026-04-02T12:00:00.000005Z');
+  const second = await call(
+    {
+      ...filters,
+      cursor: { id: last.id, at: last.cursor_at, kind: last.kind },
+    },
+    actorToken,
+    'audit.getUsage'
+  );
+  expect(second.statusCode).toBe(200);
+  const tail = second.json().data;
+  expect(tail.entries).toHaveLength(3);
+  expect(tail.hasMore).toBe(false);
+  expect(tail.counts).toEqual(data.counts);
+  expect(
+    new Set([...data.entries, ...tail.entries].map(entry => entry.id)).size
+  ).toBe(28);
+});
+
+test('exact run lookup opens the root outside the audit period and distinguishes execution from saving', async () => {
+  const fixture = await createTask({ interaction: 'accepted' });
+  await fixtureDatabase().query(
+    "UPDATE backend_runs SET created_at=NOW()-interval '45 days' WHERE conversation_id=$1",
+    [fixture.conversationId]
+  );
+  await fixtureDatabase().query(
+    "UPDATE backend_runs SET persistence_status='failed' WHERE id=$1",
+    [fixture.resumeRunId]
+  );
+  await fixtureDatabase().query(
+    "UPDATE agent_submissions SET created_at=NOW()-interval '45 days' WHERE root_task_id=$1",
+    [fixture.taskId]
+  );
+  const before = await ledgerState(fixture);
+  const payload = { runId: fixture.resumeRunId };
+  const list = await call(payload, actorToken, 'audit.getUsage');
+  expect(list.statusCode).toBe(200);
+  expect(list.json().data.entries).toEqual([]);
+  const detail = await call(payload, actorToken, 'audit.getUsageDetail');
+  expect(detail.statusCode).toBe(200);
+  expect(detail.json().data).toMatchObject({
+    id: fixture.taskId,
+    state: 'success',
+    first_accepted_at: null,
+    runs: [
+      { id: fixture.rootRunId, execution: 'waiting', interaction: 'accepted' },
+      {
+        id: fixture.resumeRunId,
+        execution: 'success',
+        persistence: 'failed',
+        occupiesSlot: false,
+      },
+    ],
+  });
+  for (const marker of fixture.privateMarkers)
+    expect(detail.body).not.toContain(marker);
+  expect(
+    (await call(payload, ownerToken, 'audit.getUsageDetail')).statusCode
+  ).toBe(403);
+  expect(
+    (await call({ runId: randomUUID() }, actorToken, 'audit.getUsageDetail'))
+      .statusCode
+  ).toBe(404);
+  expect(
+    (
+      await call(
+        { taskId: fixture.taskId, ...payload },
+        actorToken,
+        'audit.getUsageDetail'
+      )
+    ).statusCode
+  ).toBe(400);
+  const refresh = await call(
+    { taskId: fixture.taskId },
+    actorToken,
+    'audit.getUsageDetail'
+  );
+  expect(refresh.json().data).toEqual(detail.json().data);
+  expect(await ledgerState(fixture)).toEqual(before);
 });
 
 test('backend-only resume falls back to root_run_id when no root submission exists', async () => {

@@ -22,6 +22,11 @@ export function GroupPermissionList({ app }: GroupPermissionListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('all');
   const [pendingGroupId, setPendingGroupId] = useState<string | null>(null);
+  const [quotaDraft, setQuotaDraft] = useState<{
+    groupId: string;
+    unlimited: boolean;
+    limit: string;
+  } | null>(null);
   const {
     groups,
     setGroupPermission,
@@ -39,6 +44,7 @@ export function GroupPermissionList({ app }: GroupPermissionListProps) {
 
   const handleTogglePermission = async (groupId: string, enabled: boolean) => {
     if (loading.updating) return;
+    if (quotaDraft?.groupId === groupId) setQuotaDraft(null);
     setPendingGroupId(groupId);
     let success: boolean;
     try {
@@ -61,6 +67,29 @@ export function GroupPermissionList({ app }: GroupPermissionListProps) {
         : 'groupPermissionDisabled';
       toast.success(tMessages(messageKey, { groupName }));
     }
+  };
+
+  const draftLimit = Number(quotaDraft?.limit);
+  const validDraft =
+    quotaDraft?.unlimited ||
+    (/^\d+$/.test(quotaDraft?.limit ?? '') &&
+      Number.isInteger(draftLimit) &&
+      draftLimit <= 2147483647);
+
+  const handleSaveQuota = async () => {
+    if (!quotaDraft || !validDraft || loading.updating) return;
+    const saved = await setGroupPermission(
+      app.id,
+      quotaDraft.groupId,
+      undefined,
+      quotaDraft.unlimited ? null : draftLimit
+    );
+    const current = usePermissionManagementStore.getState();
+    if (!saved || current.selectedApp?.id !== app.id) return;
+    setQuotaDraft(null);
+    if (current.permissionStatus === 'error')
+      toast.warning(tMessages('permissionRefreshFailed'));
+    else toast.success(t('quota.saved'));
   };
 
   if (permissionStatus === 'error') {
@@ -203,8 +232,23 @@ export function GroupPermissionList({ app }: GroupPermissionListProps) {
         </p>
       )}
       {filteredGroups.map(group => {
-        const isEnabled = permissions.get(group.id)?.is_enabled || false;
+        const grant = permissions.get(group.id);
+        const isEnabled = grant?.is_enabled || false;
         const isPending = pendingGroupId === group.id;
+        const editingQuota = isEnabled && quotaDraft?.groupId === group.id;
+        const limitLabel =
+          grant?.usage_quota == null
+            ? t('quota.unlimited')
+            : t('quota.times', { count: grant.usage_quota });
+        const remainingLabel =
+          grant?.usage_quota != null && grant.usage
+            ? t('quota.times', {
+                count: Math.max(
+                  0,
+                  grant.usage_quota - grant.usage.used - grant.usage.reserved
+                ),
+              })
+            : limitLabel;
 
         return (
           <div
@@ -293,6 +337,108 @@ export function GroupPermissionList({ app }: GroupPermissionListProps) {
                 </button>
               </div>
             </div>
+            {isEnabled && grant && (
+              <div className="mt-2 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-stone-500 dark:text-stone-400">
+                    <span>
+                      {t('quota.limitDisplay', { limit: limitLabel })}
+                    </span>
+                    {grant.usage && (
+                      <>
+                        <span>
+                          {t('quota.used', { count: grant.usage.used })}
+                        </span>
+                        <span>
+                          {t('quota.reserved', { count: grant.usage.reserved })}
+                        </span>
+                        <span>
+                          {t('quota.remaining', { remaining: remainingLabel })}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {!editingQuota && (
+                    <button
+                      type="button"
+                      disabled={loading.updating}
+                      className="shrink-0 underline underline-offset-2 disabled:opacity-50"
+                      onClick={() =>
+                        setQuotaDraft({
+                          groupId: group.id,
+                          unlimited: grant.usage_quota === null,
+                          limit: grant.usage_quota?.toString() ?? '',
+                        })
+                      }
+                    >
+                      {t('quota.edit')}
+                    </button>
+                  )}
+                </div>
+                {editingQuota && quotaDraft && (
+                  <form
+                    className="space-y-2 rounded-lg border border-stone-200 p-2.5 dark:border-stone-700"
+                    onSubmit={event => {
+                      event.preventDefault();
+                      void handleSaveQuota();
+                    }}
+                  >
+                    <fieldset disabled={loading.updating} className="space-y-2">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={quotaDraft.unlimited}
+                          onChange={event =>
+                            setQuotaDraft({
+                              ...quotaDraft,
+                              unlimited: event.target.checked,
+                            })
+                          }
+                        />
+                        {t('quota.unlimited')}
+                      </label>
+                      {!quotaDraft.unlimited && (
+                        <label className="flex flex-wrap items-center gap-2">
+                          {t('quota.input')}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={quotaDraft.limit}
+                            onChange={event =>
+                              setQuotaDraft({
+                                ...quotaDraft,
+                                limit: event.target.value,
+                              })
+                            }
+                            className="w-28 rounded border border-stone-300 bg-transparent px-2 py-1 dark:border-stone-600"
+                          />
+                        </label>
+                      )}
+                      <p className="text-stone-500 dark:text-stone-400">
+                        {t('quota.help')}
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={!validDraft}
+                          className="rounded bg-stone-800 px-3 py-1.5 text-white disabled:opacity-50 dark:bg-stone-200 dark:text-stone-900"
+                        >
+                          {t('quota.save')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuotaDraft(null)}
+                          className="rounded border border-stone-300 px-3 py-1.5 dark:border-stone-600"
+                        >
+                          {t('quota.cancel')}
+                        </button>
+                      </div>
+                    </fieldset>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         );
       })}

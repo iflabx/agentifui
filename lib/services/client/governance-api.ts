@@ -38,6 +38,101 @@ export interface TaskOperation {
   updated_at: string;
 }
 
+export const USAGE_STATES = [
+  'registered',
+  'admitted',
+  'submitting',
+  'accepted',
+  'finished',
+  'rejected',
+  'reserved',
+  'running',
+  'success',
+  'error',
+  'interrupted',
+  'waiting',
+  'unknown',
+] as const;
+
+export interface UsageAuditRun {
+  id: string;
+  kind: 'turn' | 'resume';
+  execution: string;
+  persistence: string;
+  interaction: string | null;
+  createdAt: string;
+  updatedAt: string;
+  occupiesSlot: boolean;
+}
+
+export interface UsageAuditEntry {
+  id: string;
+  kind: 'root' | 'legacy';
+  backend_type: 'dify' | 'langchain';
+  state: string;
+  submission_state: string | null;
+  blocking_reason: string | null;
+  user_id: string;
+  user_name: string | null;
+  service_instance_id: string;
+  app_name: string | null;
+  group_id: string | null;
+  group_name: string | null;
+  has_group_snapshot: boolean;
+  quota_state: string | null;
+  group_limit: number | null;
+  personal_quota_state: string | null;
+  personal_quota_source: 'default' | 'override' | null;
+  personal_limit: number | null;
+  created_at: string;
+  updated_at: string;
+  occupies_slot: boolean | null;
+  first_accepted_at: string | null;
+  cursor_at: string;
+  submission_id: string | null;
+  runs: UsageAuditRun[];
+}
+
+export interface UsageAuditFilters {
+  userId?: string;
+  appId?: string;
+  groupId?: string;
+  taskId?: string;
+  runId?: string;
+  backend?: string;
+  state?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface UsageAuditPage {
+  entries: UsageAuditEntry[];
+  counts: Record<
+    'submissions' | 'accepted' | 'runs' | 'groupCounted' | 'personalCounted',
+    number
+  >;
+  hasMore: boolean;
+  period: { from: string; to: string };
+}
+
+export function getUsageAudit(
+  payload: UsageAuditFilters & {
+    cursor?: { id: string; at: string; kind: UsageAuditEntry['kind'] };
+  } = {}
+) {
+  return callInternalDataAction<UsageAuditPage>('audit.getUsage', payload);
+}
+
+export type UsageDetailSelector =
+  { taskId: string; runId?: never } | { runId: string; taskId?: never };
+
+export function getUsageAuditDetail(selector: UsageDetailSelector) {
+  return callInternalDataAction<UsageAuditEntry>(
+    'audit.getUsageDetail',
+    selector
+  );
+}
+
 export function getManagementAudit(
   payload: {
     operationId?: string;
