@@ -51,7 +51,17 @@ export function observeDifyResponse(
       accepted = true;
     }
     await onEvent?.(event);
+    const blockingCompletion =
+      !sse &&
+      upstream.ok &&
+      path === 'completion-messages' &&
+      event.event === 'message' &&
+      event.mode === 'completion' &&
+      typeof event.message_id === 'string' &&
+      event.message_id.length > 0 &&
+      typeof event.answer === 'string';
     const finished =
+      blockingCompletion ||
       event.event === 'workflow_finished' ||
       event.event === 'error' ||
       (!workflow && event.event === 'message_end') ||
