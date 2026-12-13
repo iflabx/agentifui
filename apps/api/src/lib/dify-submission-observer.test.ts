@@ -117,6 +117,44 @@ describe('Dify native acceptance evidence without browser persistence changes', 
     expect(confirmSubmission).toHaveBeenCalledWith('root', 'unknown');
   });
 
+  it('finishes the native TextGen blocking response with a message event', async () => {
+    const text = JSON.stringify({
+      event: 'message',
+      task_id: 'task',
+      message_id: 'message',
+      mode: 'completion',
+      answer: 'synthetic completion',
+    });
+    const upstream = new Response(text, {
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(
+      await observeDifyResponse(upstream, 'root', 'completion-messages').text()
+    ).toBe(text);
+    expect(jest.mocked(confirmSubmission).mock.calls).toEqual([
+      ['root', 'accepted'],
+      ['root', 'finished'],
+    ]);
+  });
+
+  it('does not finish TextGen on a lone streaming message', async () => {
+    await observeDifyResponse(
+      response([
+        {
+          event: 'message',
+          task_id: 'task',
+          message_id: 'message',
+          mode: 'completion',
+          answer: 'synthetic fragment',
+        },
+      ]),
+      'root',
+      'completion-messages'
+    ).text();
+    expect(confirmSubmission).toHaveBeenLastCalledWith('root', 'unknown');
+    expect(confirmSubmission).not.toHaveBeenCalledWith('root', 'finished');
+  });
+
   it('keeps response cancellation unknown instead of releasing reservations', async () => {
     const upstream = new Response(new ReadableStream({ pull() {} }), {
       headers: { 'content-type': 'text/event-stream' },
