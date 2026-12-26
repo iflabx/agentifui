@@ -47,7 +47,7 @@ export function ResetPasswordForm() {
           return;
         }
 
-        setError(t('errors.linkExpired'));
+        setError('');
         setIsTokenValid(false);
       } catch {
         setError(t('errors.verifyFailed'));
@@ -194,20 +194,9 @@ export function ResetPasswordForm() {
                 'text-stone-600 dark:text-stone-400'
               )}
             >
-              {t('invalidSubtitle')}
+              {error || t('invalidSubtitle')}
             </p>
           </div>
-
-          {error && (
-            <div
-              className={cn(
-                'rounded-lg border-l-4 p-4 font-serif text-sm',
-                'border-red-500 bg-red-50 bg-red-900/30 text-red-400 text-red-700 dark:border-red-500'
-              )}
-            >
-              {error}
-            </div>
-          )}
 
           <div className="text-center">
             <Link

@@ -35,6 +35,7 @@ export function AboutEditor({
   onLocaleChange,
   isReadOnly,
 }: AboutEditorProps) {
+  const common = useTranslations('common.ui');
   const t = useTranslations('pages.admin.content.editor');
   const isStructureLocked = currentLocale !== 'en-US';
 
@@ -174,7 +175,7 @@ export function AboutEditor({
   if (!pageContent) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <p className="text-muted-foreground">Loading editor...</p>
+        <p className="text-muted-foreground">{common('loading')}</p>
       </div>
     );
   }
