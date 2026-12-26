@@ -30,10 +30,16 @@ interface AppInstance {
 interface AppListProps {
   apps: AppInstance[];
   viewMode: 'grid' | 'list';
+  onClearFilters?: () => void;
   onAppClick: (app: AppInstance) => void;
 }
 
-export function AppList({ apps, viewMode, onAppClick }: AppListProps) {
+export function AppList({
+  apps,
+  viewMode,
+  onAppClick,
+  onClearFilters,
+}: AppListProps) {
   const t = useTranslations('pages.apps');
 
   if (apps.length === 0) {
@@ -43,11 +49,17 @@ export function AppList({ apps, viewMode, onAppClick }: AppListProps) {
           <Blocks className="h-6 w-6 text-stone-500 dark:text-stone-400" />
         </div>
         <h3 className="mb-1 font-serif text-base font-semibold text-stone-900 dark:text-gray-100">
-          {t('errors.appNotFound')}
+          {onClearFilters ? t('market.noMatches') : t('market.noAvailableApps')}
         </h3>
-        <p className="font-serif text-sm text-stone-600 dark:text-stone-400">
-          {t('market.tryAdjustSearch')}
-        </p>
+        {onClearFilters && (
+          <button
+            type="button"
+            className="font-serif text-sm text-stone-600 underline underline-offset-4 dark:text-stone-400"
+            onClick={onClearFilters}
+          >
+            {t('market.clearFilters')}
+          </button>
+        )}
       </div>
     );
   }

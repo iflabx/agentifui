@@ -7,6 +7,7 @@ import { useAppListStore } from '@lib/stores/app-list-store';
 import { useFavoriteAppsStore } from '@lib/stores/favorite-apps-store';
 import { useSidebarStore } from '@lib/stores/sidebar-store';
 import { cn } from '@lib/utils';
+import { toast } from 'sonner';
 
 import { useEffect, useState } from 'react';
 
@@ -19,7 +20,9 @@ export default function AppsPage() {
   const { favoriteApps } = useFavoriteAppsStore();
   const { selectItem } = useSidebarStore();
   const t = useTranslations('pages.apps.market');
-  const { apps: rawApps, fetchApps, isLoading } = useAppListStore();
+  const feedback = useTranslations('pages.apps');
+  const common = useTranslations('common.ui');
+  const { apps: rawApps, fetchApps, isLoading, error } = useAppListStore();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(
@@ -245,11 +248,12 @@ export default function AppsPage() {
 
       router.push(routePath);
     } catch (error) {
+      toast.error(t('openAppFailed'));
       console.error(`${t('openAppFailed')}:`, error);
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !apps.length) {
     return <AppLoading />;
   }
 
@@ -279,11 +283,38 @@ export default function AppsPage() {
             onViewModeChange={setViewMode}
           />
 
-          <AppList
-            apps={sortedApps}
-            viewMode={viewMode}
-            onAppClick={handleOpenApp}
-          />
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center justify-center gap-3 py-6 text-sm text-stone-700 dark:text-stone-200"
+            >
+              {feedback('loadFailed')}
+              <button
+                type="button"
+                className="underline underline-offset-4"
+                onClick={() => void fetchApps()}
+                disabled={isLoading}
+              >
+                {common('retry')}
+              </button>
+            </div>
+          )}
+          {(!error || apps.length > 0) && (
+            <AppList
+              apps={sortedApps}
+              viewMode={viewMode}
+              onAppClick={handleOpenApp}
+              onClearFilters={
+                apps.length
+                  ? () => {
+                      setSearchTerm('');
+                      setSelectedCategory(t('categoryKeys.all'));
+                      updateURLParams();
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
       </div>
     </>
