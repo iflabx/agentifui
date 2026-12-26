@@ -19,6 +19,7 @@ import {
   Search,
   Trash,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 import * as React from 'react';
 
@@ -123,11 +124,11 @@ export function HistoryList({
         conversationEvents.emit();
         setShowRenameDialog(false);
       } else {
-        alert(t('operations.renameFailed'));
+        toast.error(t('operations.renameFailed'));
       }
     } catch {
       if (!isCurrentActor()) return;
-      alert(t('operations.error'));
+      toast.error(t('operations.error'));
     } finally {
       if (isCurrentActor()) setIsOperating(false);
     }
@@ -157,11 +158,11 @@ export function HistoryList({
         conversationEvents.emit();
         setShowDeleteDialog(false);
       } else {
-        alert(t('operations.deleteFailed'));
+        toast.error(t('operations.deleteFailed'));
       }
     } catch {
       if (!isCurrentActor()) return;
-      alert(t('operations.error'));
+      toast.error(t('operations.error'));
     } finally {
       if (isCurrentActor()) setIsOperating(false);
     }

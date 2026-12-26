@@ -178,7 +178,9 @@ describe('AttachmentPreviewItem', () => {
         />
       );
 
-      const retryButton = screen.getByRole('button', { name: 'retry' });
+      const retryButton = screen.getByRole('button', {
+        name: 'retry: test-file.txt',
+      });
       fireEvent.click(retryButton);
 
       expect(mockOnRetry).toHaveBeenCalledWith('test-file-123');
@@ -195,7 +197,9 @@ describe('AttachmentPreviewItem', () => {
         />
       );
 
-      const removeButton = screen.getByRole('button', { name: 'remove' });
+      const removeButton = screen.getByRole('button', {
+        name: 'remove: test-file.txt',
+      });
       fireEvent.click(removeButton);
 
       expect(mockRemoveFile).toHaveBeenCalledWith('test-file-123');
@@ -215,7 +219,9 @@ describe('AttachmentPreviewItem', () => {
         </div>
       );
 
-      const removeButton = screen.getByRole('button', { name: 'remove' });
+      const removeButton = screen.getByRole('button', {
+        name: 'remove: test-file.txt',
+      });
       fireEvent.click(removeButton);
 
       // Container click should not be triggered due to stopPropagation

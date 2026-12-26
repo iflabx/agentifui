@@ -16,6 +16,7 @@ import { useChatTransitionStore } from '@lib/stores/chat-transition-store';
 import { useSidebarStore } from '@lib/stores/sidebar-store';
 import { cn } from '@lib/utils';
 import { Edit, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 import * as React from 'react';
 
@@ -193,13 +194,16 @@ function ActorHistory({ actorEpoch }: { actorEpoch: number }) {
     if (!isCurrentActor()) return;
     setIsBatchDeleting(true);
     try {
-      const deletePromises = Array.from(selectedConversations).map(id =>
-        deleteConversation(id)
+      const ids = Array.from(selectedConversations);
+      const results = await Promise.allSettled(
+        ids.map(id => deleteConversation(id))
       );
-
-      const results = await Promise.all(deletePromises);
       if (!isCurrentActor()) return;
-      const successCount = results.filter(Boolean).length;
+      const failedIds = ids.filter((_, index) => {
+        const result = results[index];
+        return result.status === 'rejected' || !result.value;
+      });
+      const successCount = ids.length - failedIds.length;
 
       if (successCount > 0) {
         // Refresh list
@@ -207,12 +211,11 @@ function ActorHistory({ actorEpoch }: { actorEpoch: number }) {
         // Trigger global synchronization event
         conversationEvents.emit();
 
-        // Clear selection state
-        setSelectedConversations(new Set());
-        setIsSelectionMode(false);
+        setSelectedConversations(new Set(failedIds));
+        setIsSelectionMode(failedIds.length > 0);
 
-        if (successCount < selectedConversations.size) {
-          alert(
+        if (failedIds.length > 0) {
+          toast.warning(
             t('operations.batchDeleteSuccess', {
               success: successCount,
               failed: selectedConversations.size - successCount,
@@ -220,12 +223,12 @@ function ActorHistory({ actorEpoch }: { actorEpoch: number }) {
           );
         }
       } else {
-        alert(t('operations.batchDeleteFailed'));
+        toast.error(t('operations.batchDeleteFailed'));
       }
     } catch (error) {
       if (!isCurrentActor()) return;
       console.error('Batch deletion failed:', error);
-      alert(t('operations.operationError'));
+      toast.error(t('operations.operationError'));
     } finally {
       if (isCurrentActor()) {
         setIsBatchDeleting(false);
