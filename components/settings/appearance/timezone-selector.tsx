@@ -5,12 +5,14 @@ import {
   useDateFormatter,
 } from '@lib/hooks/use-date-formatter';
 import { cn } from '@lib/utils';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Check, ChevronRight, MapPin, Timer, X } from 'lucide-react';
 
 import { useMemo, useState } from 'react';
 
 import { useTranslations } from 'next-intl';
+
+import * as Dialog from '@radix-ui/react-dialog';
 
 // Timezone selector component - modern glass design
 // Use modern sticky header best practices, glass effect, elegant gradient
@@ -205,6 +207,7 @@ export function TimezoneSelector({
   className,
 }: TimezoneSelectorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const common = useTranslations('common.ui');
   const t = useTranslations('pages.settings.appearanceSettings');
   const { formatDate } = useDateFormatter();
 
@@ -266,289 +269,297 @@ export function TimezoneSelector({
   return (
     <div className={cn(className)}>
       {/* Timezone status bar - click to trigger modal */}
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className={cn(
-          'flex w-full items-center justify-between rounded-xl border-2 p-4 transition-all duration-200',
-          'group hover:-translate-y-0.5 hover:shadow-lg',
-          'border-stone-200 bg-white hover:border-stone-300',
-          'dark:border-stone-700 dark:bg-stone-800/60 dark:hover:border-stone-600'
-        )}
-      >
-        <div className="flex items-center space-x-3">
-          <div
+      <Dialog.Root open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <Dialog.Trigger asChild>
+          <button
+            type="button"
             className={cn(
-              'flex h-10 w-10 items-center justify-center rounded-lg transition-colors duration-200',
-              'bg-stone-100 text-stone-600',
-              'dark:bg-stone-700 dark:text-stone-400'
+              'flex w-full items-center justify-between rounded-xl border-2 p-4 transition-all duration-200',
+              'group hover:-translate-y-0.5 hover:shadow-lg',
+              'border-stone-200 bg-white hover:border-stone-300',
+              'dark:border-stone-700 dark:bg-stone-800/60 dark:hover:border-stone-600'
             )}
           >
-            <Timer className="h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <p
-              className={cn(
-                'font-serif text-sm font-semibold',
-                'text-stone-800 dark:text-stone-200'
-              )}
-            >
-              {selectedTimezone
-                ? t(`timezoneCities.${selectedTimezone.cityKey}`)
-                : value}
-            </p>
-            <p
-              className={cn(
-                'font-serif text-xs',
-                'text-stone-500 dark:text-stone-400'
-              )}
-            >
-              {currentTime}
-            </p>
-          </div>
-        </div>
-        <ChevronRight
-          className={cn(
-            'h-5 w-5 transition-transform duration-200 group-hover:translate-x-1',
-            'text-stone-500 dark:text-stone-400'
-          )}
-        />
-      </button>
-
-      {/* Timezone selection modal */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            onClick={() => setIsModalOpen(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: -5 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              onClick={e => e.stopPropagation()}
-              className={cn(
-                'w-full max-w-lg overflow-hidden rounded-xl border shadow-2xl',
-                'border-stone-200 bg-white',
-                'dark:border-stone-700 dark:bg-stone-800'
-              )}
-            >
-              {/* Modal header - simplified design */}
+            <div className="flex items-center space-x-3">
               <div
                 className={cn(
-                  'flex items-center justify-between border-b px-6 py-4',
-                  'border-stone-200 dark:border-stone-700'
+                  'flex h-10 w-10 items-center justify-center rounded-lg transition-colors duration-200',
+                  'bg-stone-100 text-stone-600',
+                  'dark:bg-stone-700 dark:text-stone-400'
                 )}
               >
-                <div className="flex items-center space-x-3">
-                  <div
-                    className={cn(
-                      'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg',
-                      'bg-stone-100 text-stone-700',
-                      'dark:bg-stone-700 dark:text-stone-300'
-                    )}
-                  >
-                    <MapPin className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2
-                      className={cn(
-                        'font-serif text-lg font-bold',
-                        'text-stone-900 dark:text-stone-100'
-                      )}
-                    >
-                      {t('timezone')}
-                    </h2>
-                    <p
-                      className={cn(
-                        'font-serif text-sm',
-                        'text-stone-600 dark:text-stone-400'
-                      )}
-                    >
-                      {t('timezoneDescription')}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setIsModalOpen(false)}
+                <Timer className="h-5 w-5" />
+              </div>
+              <div className="text-left">
+                <p
                   className={cn(
-                    'rounded-lg p-2 transition-colors duration-200',
-                    'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
-                    'dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-stone-300'
+                    'font-serif text-sm font-semibold',
+                    'text-stone-800 dark:text-stone-200'
                   )}
                 >
-                  <X className="h-5 w-5" />
-                </button>
+                  {selectedTimezone
+                    ? t(`timezoneCities.${selectedTimezone.cityKey}`)
+                    : value}
+                </p>
+                <p
+                  className={cn(
+                    'font-serif text-xs',
+                    'text-stone-500 dark:text-stone-400'
+                  )}
+                >
+                  {currentTime}
+                </p>
               </div>
-
-              {/* Timezone list - modern glass sticky design */}
-              <div className="max-h-96 overflow-y-auto">
-                {Object.entries(groupedTimezones).map(([region, timezones]) => (
-                  <div key={region}>
-                    {/* Region title - glass sticky header */}
-                    <div
-                      className={cn(
-                        'sticky top-0 z-20',
-                        // Glass effect
-                        'backdrop-blur-xl backdrop-saturate-150',
-                        // Light mode gradient
-                        'bg-gradient-to-r from-stone-50/90 via-white/95 to-stone-50/90',
-                        'border-b border-stone-200/60',
-                        'shadow-lg shadow-stone-300/20',
-                        // Dark mode gradient
-                        'dark:via-stone-750/95 dark:from-stone-800/90 dark:to-stone-800/90',
-                        'dark:border-stone-700/60',
-                        'dark:shadow-stone-900/40'
-                      )}
-                    >
-                      {/* Decorative top border */}
+            </div>
+            <ChevronRight
+              className={cn(
+                'h-5 w-5 transition-transform duration-200 group-hover:translate-x-1',
+                'text-stone-500 dark:text-stone-400'
+              )}
+            />
+          </button>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay asChild>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            >
+              <Dialog.Content asChild aria-describedby={undefined}>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.98, y: -5 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  onClick={e => e.stopPropagation()}
+                  className={cn(
+                    'w-full max-w-lg overflow-hidden rounded-xl border shadow-2xl',
+                    'border-stone-200 bg-white',
+                    'dark:border-stone-700 dark:bg-stone-800'
+                  )}
+                >
+                  {/* Modal header - simplified design */}
+                  <div
+                    className={cn(
+                      'flex items-center justify-between border-b px-6 py-4',
+                      'border-stone-200 dark:border-stone-700'
+                    )}
+                  >
+                    <div className="flex items-center space-x-3">
                       <div
                         className={cn(
-                          'absolute inset-x-0 top-0 h-px',
-                          'bg-gradient-to-r from-transparent via-stone-400/40 to-transparent',
-                          'dark:via-stone-500/50'
+                          'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg',
+                          'bg-stone-100 text-stone-700',
+                          'dark:bg-stone-700 dark:text-stone-300'
                         )}
-                      />
+                      >
+                        <MapPin className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <Dialog.Title
+                          className={cn(
+                            'font-serif text-lg font-bold',
+                            'text-stone-900 dark:text-stone-100'
+                          )}
+                        >
+                          {t('timezone')}
+                        </Dialog.Title>
+                        <p
+                          className={cn(
+                            'font-serif text-sm',
+                            'text-stone-600 dark:text-stone-400'
+                          )}
+                        >
+                          {t('timezoneDescription')}
+                        </p>
+                      </div>
+                    </div>
 
-                      <div className="relative px-6 py-4">
-                        <div className="flex items-center space-x-3">
-                          {/* Glow indicator */}
-                          <div className="relative">
+                    <button
+                      aria-label={common('dismiss')}
+                      onClick={() => setIsModalOpen(false)}
+                      className={cn(
+                        'rounded-lg p-2 transition-colors duration-200',
+                        'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+                        'dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-stone-300'
+                      )}
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  {/* Timezone list - modern glass sticky design */}
+                  <div className="max-h-96 overflow-y-auto">
+                    {Object.entries(groupedTimezones).map(
+                      ([region, timezones]) => (
+                        <div key={region}>
+                          {/* Region title - glass sticky header */}
+                          <div
+                            className={cn(
+                              'sticky top-0 z-20',
+                              // Glass effect
+                              'backdrop-blur-xl backdrop-saturate-150',
+                              // Light mode gradient
+                              'bg-gradient-to-r from-stone-50/90 via-white/95 to-stone-50/90',
+                              'border-b border-stone-200/60',
+                              'shadow-lg shadow-stone-300/20',
+                              // Dark mode gradient
+                              'dark:via-stone-750/95 dark:from-stone-800/90 dark:to-stone-800/90',
+                              'dark:border-stone-700/60',
+                              'dark:shadow-stone-900/40'
+                            )}
+                          >
+                            {/* Decorative top border */}
                             <div
                               className={cn(
-                                'h-2 w-2 rounded-full',
-                                'bg-stone-600 dark:bg-stone-400'
+                                'absolute inset-x-0 top-0 h-px',
+                                'bg-gradient-to-r from-transparent via-stone-400/40 to-transparent',
+                                'dark:via-stone-500/50'
                               )}
                             />
+
+                            <div className="relative px-6 py-4">
+                              <div className="flex items-center space-x-3">
+                                {/* Glow indicator */}
+                                <div className="relative">
+                                  <div
+                                    className={cn(
+                                      'h-2 w-2 rounded-full',
+                                      'bg-stone-600 dark:bg-stone-400'
+                                    )}
+                                  />
+                                  <div
+                                    className={cn(
+                                      'absolute inset-0 h-2 w-2 animate-pulse rounded-full',
+                                      'bg-stone-600/30 dark:bg-stone-400/30'
+                                    )}
+                                  />
+                                </div>
+
+                                <h3
+                                  className={cn(
+                                    'font-serif text-sm font-bold tracking-wider uppercase',
+                                    'bg-gradient-to-r bg-clip-text text-transparent',
+                                    'from-stone-700 to-stone-900',
+                                    'dark:from-stone-100 dark:to-stone-300'
+                                  )}
+                                >
+                                  {t(`timezoneRegions.${region}`)}
+                                </h3>
+
+                                {/* Decorative separator */}
+                                <div className="h-px flex-1 bg-gradient-to-r from-current/20 to-transparent opacity-30" />
+                              </div>
+                            </div>
+
+                            {/* Decorative bottom border */}
                             <div
                               className={cn(
-                                'absolute inset-0 h-2 w-2 animate-pulse rounded-full',
-                                'bg-stone-600/30 dark:bg-stone-400/30'
+                                'absolute inset-x-0 bottom-0 h-px',
+                                'bg-gradient-to-r from-transparent via-stone-300/40 to-transparent',
+                                'dark:via-stone-600/30'
                               )}
                             />
                           </div>
 
-                          <h3
+                          {/* Timezone list item - improve spacing and visual hierarchy */}
+                          <div
                             className={cn(
-                              'font-serif text-sm font-bold tracking-wider uppercase',
-                              'bg-gradient-to-r bg-clip-text text-transparent',
-                              'from-stone-700 to-stone-900',
-                              'dark:from-stone-100 dark:to-stone-300'
+                              'relative space-y-2 p-4',
+                              // Subtle background gradient
+                              'bg-gradient-to-b from-transparent to-stone-50/30',
+                              'dark:to-stone-800/20'
                             )}
                           >
-                            {t(`timezoneRegions.${region}`)}
-                          </h3>
+                            {timezones.map(timezone => {
+                              const isSelected = value === timezone.value;
+                              const cityName = t(
+                                `timezoneCities.${timezone.cityKey}`
+                              );
 
-                          {/* Decorative separator */}
-                          <div className="h-px flex-1 bg-gradient-to-r from-current/20 to-transparent opacity-30" />
+                              return (
+                                <button
+                                  key={timezone.value}
+                                  onClick={() =>
+                                    handleTimezoneSelect(timezone.value)
+                                  }
+                                  className={cn(
+                                    'flex w-full items-center justify-between rounded-lg p-3 transition-all duration-200',
+                                    'group relative overflow-hidden border hover:shadow-lg',
+                                    isSelected
+                                      ? 'border-stone-400 bg-stone-100/80 shadow-md ring-1 ring-stone-400/30 dark:border-stone-500 dark:bg-stone-600/60 dark:ring-stone-500/30'
+                                      : 'dark:hover:bg-stone-750/30 border-stone-200 hover:border-stone-300 hover:bg-stone-50/50 dark:border-stone-700 dark:hover:border-stone-600'
+                                  )}
+                                >
+                                  {/* Subtle hover gradient effect */}
+                                  <div
+                                    className={cn(
+                                      'absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100',
+                                      'bg-gradient-to-r from-stone-100/40 to-stone-200/20',
+                                      'dark:from-stone-700/20 dark:to-stone-600/10'
+                                    )}
+                                  />
+
+                                  <div className="relative flex w-full items-center justify-between">
+                                    <div className="text-left">
+                                      <p
+                                        className={cn(
+                                          'font-serif text-sm font-semibold',
+                                          isSelected
+                                            ? 'text-stone-900 dark:text-stone-100'
+                                            : 'text-stone-800 dark:text-stone-200'
+                                        )}
+                                      >
+                                        {cityName}
+                                      </p>
+                                      <p
+                                        className={cn(
+                                          'mt-0.5 flex items-center space-x-1 font-serif text-xs',
+                                          isSelected
+                                            ? 'text-stone-600 dark:text-stone-300'
+                                            : 'text-stone-500 dark:text-stone-400'
+                                        )}
+                                      >
+                                        <span className="font-medium">
+                                          {timezone.offset}
+                                        </span>
+                                        <span className="opacity-60">•</span>
+                                        <span className="text-xs opacity-75">
+                                          {timezone.value}
+                                        </span>
+                                      </p>
+                                    </div>
+
+                                    {isSelected && (
+                                      <div
+                                        className={cn(
+                                          'flex h-6 w-6 items-center justify-center rounded-full',
+                                          'bg-gradient-to-r shadow-sm',
+                                          'from-stone-600 to-stone-700 text-white shadow-stone-300/30',
+                                          'dark:from-stone-500 dark:to-stone-600 dark:shadow-stone-900/50'
+                                        )}
+                                      >
+                                        <Check className="h-3 w-3" />
+                                      </div>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
-
-                      {/* Decorative bottom border */}
-                      <div
-                        className={cn(
-                          'absolute inset-x-0 bottom-0 h-px',
-                          'bg-gradient-to-r from-transparent via-stone-300/40 to-transparent',
-                          'dark:via-stone-600/30'
-                        )}
-                      />
-                    </div>
-
-                    {/* Timezone list item - improve spacing and visual hierarchy */}
-                    <div
-                      className={cn(
-                        'relative space-y-2 p-4',
-                        // Subtle background gradient
-                        'bg-gradient-to-b from-transparent to-stone-50/30',
-                        'dark:to-stone-800/20'
-                      )}
-                    >
-                      {timezones.map(timezone => {
-                        const isSelected = value === timezone.value;
-                        const cityName = t(
-                          `timezoneCities.${timezone.cityKey}`
-                        );
-
-                        return (
-                          <button
-                            key={timezone.value}
-                            onClick={() => handleTimezoneSelect(timezone.value)}
-                            className={cn(
-                              'flex w-full items-center justify-between rounded-lg p-3 transition-all duration-200',
-                              'group relative overflow-hidden border hover:shadow-lg',
-                              isSelected
-                                ? 'border-stone-400 bg-stone-100/80 shadow-md ring-1 ring-stone-400/30 dark:border-stone-500 dark:bg-stone-600/60 dark:ring-stone-500/30'
-                                : 'dark:hover:bg-stone-750/30 border-stone-200 hover:border-stone-300 hover:bg-stone-50/50 dark:border-stone-700 dark:hover:border-stone-600'
-                            )}
-                          >
-                            {/* Subtle hover gradient effect */}
-                            <div
-                              className={cn(
-                                'absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100',
-                                'bg-gradient-to-r from-stone-100/40 to-stone-200/20',
-                                'dark:from-stone-700/20 dark:to-stone-600/10'
-                              )}
-                            />
-
-                            <div className="relative flex w-full items-center justify-between">
-                              <div className="text-left">
-                                <p
-                                  className={cn(
-                                    'font-serif text-sm font-semibold',
-                                    isSelected
-                                      ? 'text-stone-900 dark:text-stone-100'
-                                      : 'text-stone-800 dark:text-stone-200'
-                                  )}
-                                >
-                                  {cityName}
-                                </p>
-                                <p
-                                  className={cn(
-                                    'mt-0.5 flex items-center space-x-1 font-serif text-xs',
-                                    isSelected
-                                      ? 'text-stone-600 dark:text-stone-300'
-                                      : 'text-stone-500 dark:text-stone-400'
-                                  )}
-                                >
-                                  <span className="font-medium">
-                                    {timezone.offset}
-                                  </span>
-                                  <span className="opacity-60">•</span>
-                                  <span className="text-xs opacity-75">
-                                    {timezone.value}
-                                  </span>
-                                </p>
-                              </div>
-
-                              {isSelected && (
-                                <div
-                                  className={cn(
-                                    'flex h-6 w-6 items-center justify-center rounded-full',
-                                    'bg-gradient-to-r shadow-sm',
-                                    'from-stone-600 to-stone-700 text-white shadow-stone-300/30',
-                                    'dark:from-stone-500 dark:to-stone-600 dark:shadow-stone-900/50'
-                                  )}
-                                >
-                                  <Check className="h-3 w-3" />
-                                </div>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                      )
+                    )}
                   </div>
-                ))}
-              </div>
+                </motion.div>
+              </Dialog.Content>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </Dialog.Overlay>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

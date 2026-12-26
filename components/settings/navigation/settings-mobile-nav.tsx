@@ -4,7 +4,7 @@ import { useSettingsColors } from '@lib/hooks/use-settings-colors';
 import { cn } from '@lib/utils';
 import { ChevronDown } from 'lucide-react';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
@@ -24,6 +24,7 @@ export function SettingsMobileNav() {
   const router = useRouter();
   const { colors } = useSettingsColors();
   const t = useTranslations('pages.settings');
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   // Get the currently selected navigation item based on the current path
@@ -39,8 +40,19 @@ export function SettingsMobileNav() {
   };
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && isOpen) {
+          event.stopPropagation();
+          setIsOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={triggerRef}
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
           'flex w-full items-center justify-between rounded-lg px-4 py-3 text-sm',
@@ -80,6 +92,7 @@ export function SettingsMobileNav() {
               return (
                 <button
                   key={item.href}
+                  aria-current={pathname === item.href ? 'page' : undefined}
                   onClick={() => handleSelectChange(item.href)}
                   className={cn(
                     'flex w-full items-center px-4 py-3 text-left text-sm',
