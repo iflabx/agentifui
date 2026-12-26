@@ -45,7 +45,7 @@
             "id": "comp-1754655785510-422a30k5a",
             "type": "paragraph",
             "props": {
-              "content": "AgentifUI se compromete a aprovechar el poder de los modelos de lenguaje grandes para proporcionar soluciones de aplicación innovadoras para empresas. Integramos capacidades de múltiples proveedores de modelos y proporcionamos servicios estables y confiables basados en backend Dify, ayudando a las organizaciones a utilizar completamente el valor de la tecnología IA."
+              "content": "AgentifUI permite a los equipos encontrar aplicaciones, conversar con agentes de Dify y LangChain y revisar resultados."
             }
           }
         ]
@@ -85,7 +85,7 @@
                 {
                   "id": "comp-1754655785510-rat1vf5ow-item-4",
                   "title": "Mejora de Conocimiento",
-                  "description": "Integrar bases de conocimiento privadas a través de tecnología RAG para mejorar las capacidades de conciencia contextual del modelo"
+                  "description": "Las aplicaciones con búsqueda de información pueden consultar sus bases de conocimiento para responder."
                 }
               ]
             }

@@ -41,18 +41,18 @@
               "items": [
                 {
                   "id": "comp-home-features-item-1",
-                  "title": "大模型集成",
-                  "description": "支持多种模型供应商，包括OpenAI、Anthropic、Dify等，满足不同企业需求"
+                  "title": "一个工作空间，多个智能体",
+                  "description": "在应用市场选择 Dify 或 LangChain 智能体，用熟悉的聊天界面开始工作。"
                 },
                 {
                   "id": "comp-home-features-item-2",
-                  "title": "RAG知识增强",
-                  "description": "集成检索增强生成(RAG)技术，实现私有知识库和上下文感知"
+                  "title": "保存历史，随时回看",
+                  "description": "搜索已保存的消息，回到原文。支持多轮对话的应用还可以继续追问。"
                 },
                 {
                   "id": "comp-home-features-item-3",
                   "title": "企业级部署",
-                  "description": "支持私有化部署，保障数据安全，基于Dify后端提供稳定可靠的服务"
+                  "description": "在自己的环境中部署，按用户和群组管理应用访问权限。"
                 }
               ]
             }

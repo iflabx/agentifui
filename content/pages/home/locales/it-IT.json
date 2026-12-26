@@ -41,18 +41,18 @@
               "items": [
                 {
                   "id": "comp-home-features-item-1",
-                  "title": "Integrazione di Grandi Modelli",
-                  "description": "Supporto per più fornitori di modelli, tra cui OpenAI, Anthropic, Dify, ecc., per soddisfare le diverse esigenze aziendali"
+                  "title": "Uno spazio, più agenti",
+                  "description": "Scegli un agente Dify o LangChain dal catalogo e avvia una chat."
                 },
                 {
                   "id": "comp-home-features-item-2",
-                  "title": "Miglioramento della Conoscenza con RAG",
-                  "description": "Integra la tecnologia Retrieval-Augmented Generation (RAG) per abilitare basi di conoscenza private e consapevolezza del contesto"
+                  "title": "Ritrova le conversazioni",
+                  "description": "Cerca i messaggi salvati e torna al testo originale. Continua la conversazione nelle app compatibili."
                 },
                 {
                   "id": "comp-home-features-item-3",
                   "title": "Distribuzione Aziendale",
-                  "description": "Supporto per la distribuzione privata, garantendo la sicurezza dei dati e fornendo servizi stabili e affidabili basati sul backend di Dify"
+                  "description": "Ospita la piattaforma nel tuo ambiente e gestisci gli accessi per utenti e gruppi."
                 }
               ]
             }
