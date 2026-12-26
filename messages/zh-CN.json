@@ -769,13 +769,16 @@
         "app": "应用",
         "type": "类型",
         "path": "路径",
-        "openAppFailed": "打开应用失败"
+        "openAppFailed": "打开应用失败",
+        "noAvailableApps": "暂无可用应用，请联系管理员确认访问权限。",
+        "noMatches": "没有匹配的应用",
+        "clearFilters": "清空筛选"
       }
     },
     "auth": {
       "login": {
         "title": "登录",
-        "subtitle": "欢迎使用智能助手",
+        "subtitle": "欢迎使用 {productName}",
         "emailLabel": "邮箱",
         "passwordLabel": "密码",
         "emailPlaceholder": "your@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "注册",
-        "subtitle": "加入 AgentifUI，开启 AI 智能之旅",
+        "subtitle": "创建 {productName} 账号",
         "nameLabel": "姓名",
         "usernameLabel": "昵称",
         "usernameOptional": "(可选)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "您的消息未通过安全护栏模型审查，不安全类别：{categories}。请修改后重试。",
         "unavailable": "安全护栏模型审查服务暂时不可用，请稍后重试。"
       }
-    }
+    },
+    "goHome": "返回首页",
+    "missingPage": "页面不存在或链接已失效。",
+    "pageLoadFailed": "页面加载失败，请重试。"
   },
   "navbar": {
     "user": {

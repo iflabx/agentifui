@@ -769,13 +769,16 @@
         "app": "Aplicación",
         "type": "Tipo",
         "path": "Ruta",
-        "openAppFailed": "Error al abrir la aplicación"
+        "openAppFailed": "Error al abrir la aplicación",
+        "noAvailableApps": "No hay aplicaciones disponibles. Consulta tus permisos con el administrador.",
+        "noMatches": "No hay coincidencias",
+        "clearFilters": "Quitar filtros"
       }
     },
     "auth": {
       "login": {
         "title": "Iniciar Sesión",
-        "subtitle": "Bienvenido al Asistente Inteligente",
+        "subtitle": "Bienvenido a {productName}",
         "emailLabel": "Correo Electrónico",
         "passwordLabel": "Contraseña",
         "emailPlaceholder": "tu@correo.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Registrarse",
-        "subtitle": "Únete a AgentifUI y comienza tu viaje de IA",
+        "subtitle": "Crea tu cuenta de {productName}",
         "nameLabel": "Nombre Completo",
         "usernameLabel": "Nombre de Usuario",
         "usernameOptional": "(opcional)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "Tu mensaje no pasó la revisión del modelo de barandilla de seguridad. Categoría no segura: {categories}. Revísalo y vuelve a intentarlo.",
         "unavailable": "El servicio de revisión del modelo de barandilla de seguridad no está disponible temporalmente. Inténtalo de nuevo más tarde."
       }
-    }
+    },
+    "goHome": "Ir al inicio",
+    "missingPage": "Esta página no existe o el enlace está obsoleto.",
+    "pageLoadFailed": "No se pudo cargar la página. Vuelve a intentarlo."
   },
   "navbar": {
     "user": {

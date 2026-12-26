@@ -769,13 +769,16 @@
         "app": "Aplicação",
         "type": "Tipo",
         "path": "Caminho",
-        "openAppFailed": "Falha ao abrir a aplicação"
+        "openAppFailed": "Falha ao abrir a aplicação",
+        "noAvailableApps": "Não há aplicações disponíveis. Contacte o administrador para verificar o acesso.",
+        "noMatches": "Nenhuma aplicação encontrada",
+        "clearFilters": "Limpar filtros"
       }
     },
     "auth": {
       "login": {
         "title": "Iniciar sessão",
-        "subtitle": "Bem-vindo ao Assistente Inteligente",
+        "subtitle": "Boas-vindas a {productName}",
         "emailLabel": "Email",
         "passwordLabel": "Palavra-passe",
         "emailPlaceholder": "o_seu@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Registar",
-        "subtitle": "Junte-se ao AgentifUI e comece a sua jornada de IA",
+        "subtitle": "Crie a sua conta em {productName}",
         "nameLabel": "Nome Completo",
         "usernameLabel": "Nome de Utilizador",
         "usernameOptional": "(opcional)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "A sua mensagem não passou na revisão do modelo de guarda de segurança. Categoria insegura: {categories}. Reveja-a e tente novamente.",
         "unavailable": "O serviço de revisão do modelo de guarda de segurança está temporariamente indisponível. Tente novamente mais tarde."
       }
-    }
+    },
+    "goHome": "Início",
+    "missingPage": "A página não existe ou a ligação está desatualizada.",
+    "pageLoadFailed": "Não foi possível carregar a página. Tente novamente."
   },
   "navbar": {
     "user": {

@@ -769,13 +769,16 @@
         "app": "アプリ",
         "type": "タイプ",
         "path": "パス",
-        "openAppFailed": "アプリを開くのに失敗しました"
+        "openAppFailed": "アプリを開くのに失敗しました",
+        "noAvailableApps": "利用可能なアプリがありません。管理者にアクセス権をご確認ください。",
+        "noMatches": "一致するアプリがありません",
+        "clearFilters": "絞り込みを解除"
       }
     },
     "auth": {
       "login": {
         "title": "ログイン",
-        "subtitle": "インテリジェントアシスタントへようこそ",
+        "subtitle": "{productName} へようこそ",
         "emailLabel": "メールアドレス",
         "passwordLabel": "パスワード",
         "emailPlaceholder": "your@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "登録",
-        "subtitle": "AgentifUIに参加して、AIの旅を始めましょう",
+        "subtitle": "{productName} のアカウントを作成",
         "nameLabel": "氏名",
         "usernameLabel": "ユーザー名",
         "usernameOptional": "（任意）",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "メッセージは安全ガードモデル審査を通過しませんでした。危険カテゴリ: {categories}。修正してから再度お試しください。",
         "unavailable": "安全ガードモデル審査サービスは一時的に利用できません。しばらくしてからもう一度お試しください。"
       }
-    }
+    },
+    "goHome": "ホームへ",
+    "missingPage": "ページが存在しないか、リンクが古くなっています。",
+    "pageLoadFailed": "ページを読み込めませんでした。もう一度お試しください。"
   },
   "navbar": {
     "user": {

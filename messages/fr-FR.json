@@ -769,13 +769,16 @@
         "app": "Application",
         "type": "Type",
         "path": "Chemin",
-        "openAppFailed": "Échec de l'ouverture de l'application"
+        "openAppFailed": "Échec de l'ouverture de l'application",
+        "noAvailableApps": "Aucune application disponible. Contactez votre administrateur pour vérifier vos accès.",
+        "noMatches": "Aucune application correspondante",
+        "clearFilters": "Effacer les filtres"
       }
     },
     "auth": {
       "login": {
         "title": "Connexion",
-        "subtitle": "Bienvenue à l'Assistant Intelligent",
+        "subtitle": "Bienvenue sur {productName}",
         "emailLabel": "E-mail",
         "passwordLabel": "Mot de passe",
         "emailPlaceholder": "votre@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Inscription",
-        "subtitle": "Rejoignez AgentifUI et commencez votre voyage dans l'IA",
+        "subtitle": "Créez votre compte {productName}",
         "nameLabel": "Nom complet",
         "usernameLabel": "Nom d'utilisateur",
         "usernameOptional": "(optionnel)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "Votre message n'a pas passé l'examen du modèle de garde-fou de sécurité. Catégorie non sûre : {categories}. Veuillez le modifier puis réessayer.",
         "unavailable": "Le service d'examen du modèle de garde-fou de sécurité est temporairement indisponible. Veuillez réessayer plus tard."
       }
-    }
+    },
+    "goHome": "Accueil",
+    "missingPage": "Cette page est introuvable ou le lien est obsolète.",
+    "pageLoadFailed": "Impossible de charger la page. Réessayez."
   },
   "navbar": {
     "user": {
