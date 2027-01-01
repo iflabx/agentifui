@@ -73,9 +73,9 @@ describe('controlled attachment leaves', () => {
     store.setFiles([{ ...entry, name: 'B.txt' }], 'scope-B');
     expect(screen.getByText('A.txt')).toBeInTheDocument();
     expect(screen.queryByText('B.txt')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'retry: A.txt' }));
     expect(uploadDifyFile).toHaveBeenCalledWith('app-A', entry.file, 'actor');
-    fireEvent.click(screen.getByRole('button', { name: 'remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'remove: A.txt' }));
     await act(async () => {
       finish({
         id: 'late-A',

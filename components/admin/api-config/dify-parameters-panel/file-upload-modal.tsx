@@ -2,6 +2,12 @@ import { FILE_TYPE_CONFIG } from '@lib/constants/file-types';
 import { cn } from '@lib/utils';
 import { X } from 'lucide-react';
 
+import React from 'react';
+
+import { useTranslations } from 'next-intl';
+
+import * as Dialog from '@radix-ui/react-dialog';
+
 import type { FileUploadModalProps } from './types';
 
 export function FileUploadModal({
@@ -15,13 +21,25 @@ export function FileUploadModal({
   onCancel,
   onSave,
 }: FileUploadModalProps) {
+  const previousFocus = React.useRef<HTMLElement | null>(null);
+  const common = useTranslations('common.ui');
   return (
-    <>
-      <div
-        className="fixed inset-0 z-60 cursor-pointer bg-black/30 backdrop-blur-sm"
-        onClick={onCancel}
-      />
-      <div className="fixed inset-x-4 top-4 bottom-24 z-60 flex items-center justify-center">
+    <Dialog.Root open onOpenChange={open => !open && onCancel()}>
+      <Dialog.Overlay className="fixed inset-0 z-60 cursor-pointer bg-black/30 backdrop-blur-sm" />
+      <Dialog.Content
+        aria-describedby={undefined}
+        onOpenAutoFocus={() => {
+          previousFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          previousFocus.current?.focus();
+        }}
+        className="fixed inset-x-4 top-4 bottom-24 z-60 flex items-center justify-center"
+      >
         <div className="flex max-h-full w-full max-w-[420px] flex-col">
           <div
             className={cn(
@@ -37,15 +55,16 @@ export function FileUploadModal({
                 isDark ? 'border-stone-700' : 'border-stone-200'
               )}
             >
-              <h3
+              <Dialog.Title
                 className={cn(
                   'font-serif text-base font-bold',
                   isDark ? 'text-stone-100' : 'text-stone-900'
                 )}
               >
                 {t('fileUploadModal.title')}
-              </h3>
+              </Dialog.Title>
               <button
+                aria-label={common('dismiss')}
                 onClick={onCancel}
                 className={cn(
                   'cursor-pointer rounded-lg p-1.5 transition-colors',
@@ -308,7 +327,7 @@ export function FileUploadModal({
             </div>
           </div>
         </div>
-      </div>
-    </>
+      </Dialog.Content>
+    </Dialog.Root>
   );
 }

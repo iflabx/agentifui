@@ -769,13 +769,16 @@
         "app": "應用程式",
         "type": "類型",
         "path": "路徑",
-        "openAppFailed": "開啟應用程式失敗"
+        "openAppFailed": "開啟應用程式失敗",
+        "noAvailableApps": "暫無可用應用程式，請聯絡管理員確認權限。",
+        "noMatches": "沒有符合的應用程式",
+        "clearFilters": "清除篩選"
       }
     },
     "auth": {
       "login": {
         "title": "登入",
-        "subtitle": "歡迎使用智慧助手",
+        "subtitle": "歡迎使用 {productName}",
         "emailLabel": "電子郵件",
         "passwordLabel": "密碼",
         "emailPlaceholder": "your@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "註冊",
-        "subtitle": "加入 AgentifUI，開啟 AI 智慧之旅",
+        "subtitle": "建立 {productName} 帳號",
         "nameLabel": "姓名",
         "usernameLabel": "暱稱",
         "usernameOptional": "(可選)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "您的訊息未通過安全護欄模型審查，不安全類別：{categories}。請修改後重試。",
         "unavailable": "安全護欄模型審查服務暫時無法使用，請稍後再試。"
       }
-    }
+    },
+    "goHome": "返回首頁",
+    "missingPage": "頁面不存在或連結已失效。",
+    "pageLoadFailed": "頁面載入失敗，請重試。"
   },
   "navbar": {
     "user": {

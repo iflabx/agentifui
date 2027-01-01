@@ -122,10 +122,6 @@ export function observeDifyResponse(
         const chunk = await reader.read();
         if (chunk.done) {
           await processText(decoder.decode());
-          if (sse) {
-            if (buffer.startsWith('data:')) dataLines.push(buffer.slice(5));
-            await inspectFrame();
-          }
           if (!sse && buffer) {
             try {
               await inspect(JSON.parse(buffer));

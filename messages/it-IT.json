@@ -769,13 +769,16 @@
         "app": "App",
         "type": "Tipo",
         "path": "Percorso",
-        "openAppFailed": "Impossibile aprire l'app"
+        "openAppFailed": "Impossibile aprire l'app",
+        "noAvailableApps": "Nessuna app disponibile. Contatta chi amministra il sistema per verificare i permessi.",
+        "noMatches": "Nessuna app corrispondente",
+        "clearFilters": "Rimuovi filtri"
       }
     },
     "auth": {
       "login": {
         "title": "Login",
-        "subtitle": "Benvenuto nell'Assistente Intelligente",
+        "subtitle": "Benvenuto su {productName}",
         "emailLabel": "Email",
         "passwordLabel": "Password",
         "emailPlaceholder": "tua@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Registrati",
-        "subtitle": "Unisciti a AgentifUI e inizia il tuo viaggio nell'IA",
+        "subtitle": "Crea il tuo account {productName}",
         "nameLabel": "Nome Completo",
         "usernameLabel": "Nome Utente",
         "usernameOptional": "(opzionale)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "Il tuo messaggio non ha superato la revisione del modello di guardrail di sicurezza. Categoria non sicura: {categories}. Modificalo e riprova.",
         "unavailable": "Il servizio di revisione del modello di guardrail di sicurezza è temporaneamente non disponibile. Riprova più tardi."
       }
-    }
+    },
+    "goHome": "Torna alla home",
+    "missingPage": "La pagina non esiste o il link non è più valido.",
+    "pageLoadFailed": "Impossibile caricare la pagina. Riprova."
   },
   "navbar": {
     "user": {

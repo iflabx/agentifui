@@ -73,6 +73,8 @@ export function LanguageSwitcher({
     return (
       <div className="relative" data-language-switcher>
         <button
+          aria-label={t('title') + ': ' + currentLanguageInfo.nativeName}
+          aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
             'w-full cursor-pointer rounded-lg border-2 p-4 transition-all hover:shadow-md',
@@ -170,6 +172,8 @@ export function LanguageSwitcher({
         data-language-switcher
       >
         <button
+          aria-label={t('title') + ': ' + currentLanguageInfo.nativeName}
+          aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
             'flex items-center gap-2 rounded-lg border px-4 py-2 backdrop-blur-sm',
@@ -192,7 +196,7 @@ export function LanguageSwitcher({
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
               transition={{ duration: 0.2 }}
               className={cn(
-                'absolute top-full right-0 z-50 mt-2 w-36 rounded-lg border backdrop-blur-sm',
+                'absolute top-full right-0 z-50 mt-2 max-h-[calc(100dvh-5rem)] w-36 overflow-y-auto rounded-lg border backdrop-blur-sm',
                 'shadow-lg',
                 dropdownColors
               )}
@@ -234,6 +238,8 @@ export function LanguageSwitcher({
   return (
     <div className="relative" data-language-switcher>
       <button
+        aria-label={t('title') + ': ' + currentLanguageInfo.nativeName}
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
           'flex items-center gap-2 rounded-md border px-3 py-1.5',

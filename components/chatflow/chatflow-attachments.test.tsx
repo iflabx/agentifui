@@ -283,7 +283,9 @@ describe('Chatflow composer attachments', () => {
     select(slot.label, [file()]);
     await act(async () => pending.reject(new Error('synthetic failure')));
     rerender(<Harness authLoading />);
-    fireEvent.click(screen.getByRole('button', { name: 'common.ui.retry' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'common.ui.retry: reference.txt' })
+    );
     expect(allDraftFiles()[0].status).toBe('pending');
     expect(uploadDifyFile).toHaveBeenCalledTimes(1);
     await act(async () => rerender(<Harness />));
@@ -395,7 +397,9 @@ describe('Chatflow composer attachments', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '已添加 1 个附件 · 最多 1 个'
     );
-    fireEvent.click(screen.getByRole('button', { name: 'common.ui.remove' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'common.ui.remove: reference.txt' })
+    );
     expect(button).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('最多上传 1 个文件');
   });
@@ -478,7 +482,7 @@ describe('Chatflow composer attachments', () => {
       expect(allDraftFiles()[0].status).toBe('uploading');
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'common.ui.remove',
+          name: 'common.ui.remove: reference.txt',
         })
       );
       expect(snapshot.blocked).toBe(false);
@@ -513,7 +517,7 @@ describe('Chatflow composer attachments', () => {
     await act(async () =>
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'common.ui.retry',
+          name: 'common.ui.retry: reference.txt',
         })
       )
     );

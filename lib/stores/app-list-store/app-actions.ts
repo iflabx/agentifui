@@ -30,29 +30,37 @@ export function createAppActions(set: AppListStoreSet, get: AppListStoreGet) {
         set({ isLoading: true });
       }
 
-      const user = await getAuthenticatedUserOrThrow();
-
-      if (state.currentUserId !== user.id) {
-        set(createUserScopedReset(user.id));
-        console.log(
-          `[AppListStore] Detected user change (${state.currentUserId} -> ${user.id}), cleared all app cache`
-        );
-      }
-
-      const currentState = get();
-      if (
-        isCacheValid(currentState.lastFetchTime, currentState.apps.length, now)
-      ) {
-        console.log(
-          `[AppListStore] User ${user.id} cache still valid, skip fetch`
-        );
-        return;
-      }
-
-      set({ isLoading: true, error: null });
-
+      let verifiedUserId: string | undefined;
       try {
+        const user = await getAuthenticatedUserOrThrow();
+        verifiedUserId = user.id;
+
+        if (state.currentUserId !== user.id) {
+          set(createUserScopedReset(user.id));
+          console.log(
+            `[AppListStore] Detected user change (${state.currentUserId} -> ${user.id}), cleared all app cache`
+          );
+        }
+
+        const currentState = get();
+        if (
+          !currentState.error &&
+          isCacheValid(
+            currentState.lastFetchTime,
+            currentState.apps.length,
+            now
+          )
+        ) {
+          console.log(
+            `[AppListStore] User ${user.id} cache still valid, skip fetch`
+          );
+          return;
+        }
+
+        set({ isLoading: true, error: null });
+
         const result = await fetchUserAccessibleAppsByUserId(user.id);
+        if (get().currentUserId !== user.id) return;
 
         if (!result.success) {
           throw new Error(result.error.message);
@@ -73,6 +81,9 @@ export function createAppActions(set: AppListStoreSet, get: AppListStoreGet) {
 
         await syncFavoriteAppsBestEffort(apps);
       } catch (error: unknown) {
+        if (get().currentUserId !== (verifiedUserId ?? state.currentUserId))
+          return;
+        if (!verifiedUserId) get().clearCache();
         console.error('[AppListStore] Failed to fetch app list:', error);
         set({
           error: getErrorMessage(error),

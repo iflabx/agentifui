@@ -45,7 +45,7 @@
             "id": "comp-1754655785510-422a30k5a",
             "type": "paragraph",
             "props": {
-              "content": "AgentifUI ist bestrebt, die Kraft großer Sprachmodelle zu nutzen, um innovative Anwendungslösungen für Unternehmen bereitzustellen. Wir integrieren Fähigkeiten von mehreren Modellanbietern und bieten stabile, zuverlässige Dienste basierend auf Dify-Backend, um Organisationen dabei zu helfen, den Wert der KI-Technologie voll auszuschöpfen."
+              "content": "Mit AgentifUI können Teams Apps finden, mit Agenten aus Dify und LangChain chatten und Ergebnisse prüfen."
             }
           }
         ]
@@ -85,7 +85,7 @@
                 {
                   "id": "comp-1754655785510-rat1vf5ow-item-4",
                   "title": "Wissenserweiterung",
-                  "description": "Integration privater Wissensdatenbanken durch RAG-Technologie, um die kontextuelle Wahrnehmungsfähigkeiten des Modells zu verbessern"
+                  "description": "Angebundene Apps mit Suchfunktion können ihre Wissensbasis für Antworten nutzen."
                 }
               ]
             }

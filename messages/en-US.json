@@ -769,13 +769,16 @@
         "app": "App",
         "type": "Type",
         "path": "Path",
-        "openAppFailed": "Failed to open app"
+        "openAppFailed": "Failed to open app",
+        "noAvailableApps": "No apps are available. Contact your administrator to check access.",
+        "noMatches": "No matching apps",
+        "clearFilters": "Clear filters"
       }
     },
     "auth": {
       "login": {
         "title": "Login",
-        "subtitle": "Welcome to Intelligent Assistant",
+        "subtitle": "Welcome to {productName}",
         "emailLabel": "Email",
         "passwordLabel": "Password",
         "emailPlaceholder": "your@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Register",
-        "subtitle": "Join AgentifUI and start your AI journey",
+        "subtitle": "Create your {productName} account",
         "nameLabel": "Full Name",
         "usernameLabel": "Username",
         "usernameOptional": "(optional)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "Your message did not pass the safety guard model review. Unsafe category: {categories}. Please revise it and try again.",
         "unavailable": "The safety guard model review service is temporarily unavailable. Please try again later."
       }
-    }
+    },
+    "goHome": "Go home",
+    "missingPage": "This page does not exist or the link is outdated.",
+    "pageLoadFailed": "This page could not load. Please try again."
   },
   "navbar": {
     "user": {

@@ -769,13 +769,16 @@
         "app": "App",
         "type": "Typ",
         "path": "Pfad",
-        "openAppFailed": "App konnte nicht geöffnet werden"
+        "openAppFailed": "App konnte nicht geöffnet werden",
+        "noAvailableApps": "Keine Apps verfügbar. Bitten Sie die Administration, Ihren Zugriff zu prüfen.",
+        "noMatches": "Keine passenden Apps",
+        "clearFilters": "Filter entfernen"
       }
     },
     "auth": {
       "login": {
         "title": "Anmelden",
-        "subtitle": "Willkommen beim intelligenten Assistenten",
+        "subtitle": "Willkommen bei {productName}",
         "emailLabel": "E-Mail",
         "passwordLabel": "Passwort",
         "emailPlaceholder": "ihre@email.com",
@@ -816,7 +819,7 @@
       },
       "register": {
         "title": "Registrieren",
-        "subtitle": "Treten Sie AgentifUI bei und beginnen Sie Ihre KI-Reise",
+        "subtitle": "Konto bei {productName} erstellen",
         "nameLabel": "Name",
         "usernameLabel": "Benutzername",
         "usernameOptional": "(optional)",
@@ -2731,7 +2734,10 @@
         "blockedWithCategories": "Ihre Nachricht hat die Prüfung durch das Safety-Guard-Modell nicht bestanden. Unsichere Kategorie: {categories}. Bitte überarbeiten Sie sie und versuchen Sie es erneut.",
         "unavailable": "Der Prüfdienst des Safety-Guard-Modells ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."
       }
-    }
+    },
+    "goHome": "Zur Startseite",
+    "missingPage": "Diese Seite existiert nicht oder der Link ist veraltet.",
+    "pageLoadFailed": "Die Seite konnte nicht geladen werden. Bitte erneut versuchen."
   },
   "navbar": {
     "user": {

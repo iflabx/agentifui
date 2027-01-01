@@ -94,8 +94,10 @@ export function HomeDynamic({ pageContent }: HomeDynamicProps) {
       <div
         className={`relative w-full px-4 py-12 sm:px-6 lg:px-8 ${colors.bgClass}`}
       >
-        <div className="fixed top-4 right-4 z-50 hidden flex-col items-end gap-2 sm:flex sm:flex-row sm:items-center sm:gap-3 lg:top-6 lg:right-6">
-          <AdminButton />
+        <div className="fixed top-4 right-4 z-50 flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-3 lg:top-6 lg:right-6">
+          <div className="hidden sm:block">
+            <AdminButton />
+          </div>
           <LanguageSwitcher variant="floating" />
         </div>
 

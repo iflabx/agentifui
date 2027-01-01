@@ -41,18 +41,18 @@
               "items": [
                 {
                   "id": "comp-home-features-item-1",
-                  "title": "Integration großer Modelle",
-                  "description": "Unterstützung für mehrere Modellanbieter wie OpenAI, Anthropic, Dify usw., um verschiedene Unternehmensanforderungen zu erfüllen"
+                  "title": "Ein Arbeitsbereich, mehrere Agenten",
+                  "description": "Wählen Sie einen Dify- oder LangChain-Agenten im App-Markt und starten Sie einen Chat."
                 },
                 {
                   "id": "comp-home-features-item-2",
-                  "title": "RAG-Wissenserweiterung",
-                  "description": "Integration der Retrieval-Augmented Generation (RAG) Technologie für private Wissensdatenbanken und Kontextbewusstsein"
+                  "title": "Gespräche wiederfinden",
+                  "description": "Durchsuchen Sie gespeicherte Nachrichten. In Apps mit Dialogfunktion können Sie nachfragen."
                 },
                 {
                   "id": "comp-home-features-item-3",
                   "title": "Unternehmensbereitstellung",
-                  "description": "Unterstützung für private Bereitstellung, Gewährleistung der Datensicherheit, Bereitstellung stabiler und zuverlässiger Dienste basierend auf Dify-Backend"
+                  "description": "Betreiben Sie die Plattform selbst und verwalten Sie den Zugriff für Benutzer und Gruppen."
                 }
               ]
             }

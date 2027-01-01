@@ -41,18 +41,18 @@
               "items": [
                 {
                   "id": "comp-home-features-item-1",
-                  "title": "Large Model Integration",
-                  "description": "Support for multiple model providers including OpenAI, Anthropic, Dify, etc., meeting different enterprise needs"
+                  "title": "One workspace, multiple agents",
+                  "description": "Choose a Dify or LangChain agent in the app market and work in a familiar chat interface."
                 },
                 {
                   "id": "comp-home-features-item-2",
-                  "title": "RAG Knowledge Enhancement",
-                  "description": "Integrate Retrieval-Augmented Generation (RAG) technology to enable private knowledge bases and context awareness"
+                  "title": "Find past conversations",
+                  "description": "Search saved messages and jump to the original text. Ask follow-up questions in apps that support multiple turns."
                 },
                 {
                   "id": "comp-home-features-item-3",
                   "title": "Enterprise Deployment",
-                  "description": "Support for private deployment, ensuring data security, providing stable and reliable services based on Dify backend"
+                  "description": "Deploy in your own environment and manage app access for users and groups."
                 }
               ]
             }

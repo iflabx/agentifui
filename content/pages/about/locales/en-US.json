@@ -45,7 +45,7 @@
             "id": "comp-1754655785510-422a30k5a",
             "type": "paragraph",
             "props": {
-              "content": "AgentifUI is committed to leveraging the power of large language models to provide innovative application solutions for enterprises. We integrate capabilities from multiple model providers and provide stable, reliable services based on Dify backend, helping organizations fully utilize the value of AI technology."
+              "content": "AgentifUI gives teams one place to find apps, start conversations and review results from agents connected through Dify, LangChain and other supported backends."
             }
           }
         ]
@@ -85,7 +85,7 @@
                 {
                   "id": "comp-1754655785510-rat1vf5ow-item-4",
                   "title": "Knowledge Enhancement",
-                  "description": "Integrate private knowledge bases through RAG technology to enhance model's contextual awareness capabilities"
+                  "description": "Connected apps that support retrieval can draw on their knowledge bases to answer questions."
                 }
               ]
             }

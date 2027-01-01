@@ -122,11 +122,13 @@ describe('form upload ownership', () => {
     });
     expect(view.getByText('b.txt')).toBeInTheDocument();
     expect(
-      view.getByRole('button', { name: 'common.ui.retry' })
+      view.getByRole('button', { name: 'common.ui.retry: b.txt' })
     ).not.toBeDisabled();
     expect(view.getByRole('alert')).toHaveTextContent('Upload failed');
     await act(async () => {
-      fireEvent.click(view.getByRole('button', { name: 'common.ui.retry' }));
+      fireEvent.click(
+        view.getByRole('button', { name: 'common.ui.retry: b.txt' })
+      );
     });
     expect(uploadDifyFile).toHaveBeenCalledTimes(2);
     expect(view.onChange).toHaveBeenLastCalledWith(
@@ -145,7 +147,7 @@ describe('form upload ownership', () => {
       />
     );
     expect(
-      view.getByRole('button', { name: 'common.ui.remove' })
+      view.getByRole('button', { name: 'common.ui.remove: b.txt' })
     ).toBeDisabled();
     expect(view.container.querySelector('input[type=file]')).toBeDisabled();
   });
@@ -163,7 +165,9 @@ describe('form upload ownership', () => {
       view.select();
     });
     expect(view.getByText('b.txt')).toBeInTheDocument();
-    fireEvent.click(view.getByRole('button', { name: 'common.ui.remove' }));
+    fireEvent.click(
+      view.getByRole('button', { name: 'common.ui.remove: b.txt' })
+    );
     await act(async () => {
       finish({ id: 'late' } as never);
     });

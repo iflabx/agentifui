@@ -98,6 +98,26 @@ describe('Dify native acceptance evidence without browser persistence changes', 
     expect(confirmSubmission).not.toHaveBeenCalledWith('root', 'finished');
   });
 
+  it.each(['', '\n', '\r\n', '\r'])(
+    'does not finish an SSE event missing its blank line at EOF (%j)',
+    async suffix => {
+      const text =
+        'data: {"event":"message","task_id":"task"}\n\n' +
+        'data: {"event":"message_end","task_id":"task"}' +
+        suffix;
+      const upstream = new Response(text, {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+      expect(
+        await observeDifyResponse(upstream, 'root', 'chat-messages').text()
+      ).toBe(text);
+      expect(jest.mocked(confirmSubmission).mock.calls).toEqual([
+        ['root', 'accepted'],
+        ['root', 'unknown'],
+      ]);
+    }
+  );
+
   it('accepts a native blocking result but not a bare 200', async () => {
     await observeDifyResponse(
       new Response(

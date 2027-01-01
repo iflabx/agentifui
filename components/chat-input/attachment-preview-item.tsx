@@ -76,7 +76,7 @@ export const AttachmentPreviewItem: React.FC<AttachmentPreviewItemProps> = ({
                 'focus:outline-none',
                 'transition-colors duration-150'
               )}
-              aria-label={t('retry')}
+              aria-label={t('retry') + ': ' + attachment.name}
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -156,7 +156,7 @@ export const AttachmentPreviewItem: React.FC<AttachmentPreviewItemProps> = ({
             'bg-stone-300/50 text-stone-600 hover:bg-stone-400/70 hover:text-black',
             'dark:bg-stone-700/80 dark:text-stone-300 dark:hover:bg-stone-600/80 dark:hover:text-white'
           )}
-          aria-label={t('remove')}
+          aria-label={t('remove') + ': ' + attachment.name}
         >
           <XIcon className="h-4 w-4" />
         </button>
