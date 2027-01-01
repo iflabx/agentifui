@@ -1,6 +1,6 @@
 {
   "name": "agentifui",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "scripts": {
